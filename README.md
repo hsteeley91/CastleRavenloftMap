@@ -8,7 +8,7 @@ Live site (after Pages is enabled): [https://hsteeley91.github.io/CastleRavenlof
 
 - Static frontend at the repo root: `index.html`, `styles.css`, `app.js`, `js/` data files, and `src/` battle-map modules. No build step.
 - **DM View** (default): all 9 floors, rooms `K1`–`K88`, fog states, room drawer, party pins, Strahd pin, encounter roller, tooltips, local reference images, and a session tracker.
-- **Player View**: `?mode=player` or the one-tap Player View button. Touch pan/pinch zoom, Follow DM, player-safe tooltips, no DM secrets. Unexplored rooms are omitted entirely. Explored rooms show player-safe top-down battle maps in their floor-map footprints. Players only see connectors the DM has discovered when both rooms are explored.
+- **Player View**: `?mode=player` or the one-tap Player View button. Touch pan/pinch zoom, Follow DM, player-safe tooltips, no DM secrets. Unexplored rooms are omitted entirely. Explored rooms show player-safe top-down battle maps in their floor-map footprints. Players only see connectors the DM has discovered when both rooms are explored. When combat is running, a spoiler-free initiative strip shows round, turn order, conditions, and enemy health bands (`Healthy` / `Wounded` / `Bloodied` / `Defeated`) without exact enemy HP or AC.
 - Same-browser live preview through `BroadcastChannel` (two tabs, no server).
 - Optional LAN/tunnel sync through `server/sync-server.js`, including session export to `sessions/`.
 
@@ -46,7 +46,8 @@ For a public tunnel, expose port 8787 and put the `wss://` URL in the Sync URL f
 - Strahd pin is DM-only and is stripped from player sync payloads.
 - **Overlay** uploads a per-floor reference map into IndexedDB. Adjust visibility, opacity, scale, and X/Y offset. Images stay in the browser and are never committed to GitHub.
 - Room drawer **Reference Images** accepts file picker, drag-and-drop, or clipboard paste. Thumbnails open a lightbox. **Show to Players** is off until clicked and then sends a compressed handout.
-- **Encounter** rolls the castle check (`d20`, then `d12+d8` on 18+). Creature-count formulas such as `1d4+1` are rolled automatically, and the modal shows the exact enemy total plus the dice breakdown.
+- **Encounter** rolls the castle check (`d20`, then `d12+d8` on 18+). Creature-count formulas such as `1d4+1` are rolled automatically, and the modal shows the exact enemy total plus the dice breakdown. **Start Combat with These Enemies →** drops that rolled group into Combat Mode with official stats and optional auto-rolled initiative.
+- **Start Combat** in the DM toolbar opens the Combat Mode tracker. Once a fight is running, that same button reads `Combat · Round N · Name`. Party members keep initiative, conditions, and notes; HP tracking stays on enemies and allies. Hidden enemies stay off the Player View. Ending combat writes a summary into the Session Tracker.
 - **Session Tracker** logs rooms marked Current or newly Explored, DM notes, and encounter rolls, including resolved enemy counts. Recap can save to the sync server, copy Markdown for Google Docs, or download JSON/Markdown.
 - **Room battle maps** for Segment 1 (`K1`–`K6`), Segment 2 (`K7`–`K24`), Segment 3 (`K25`–`K34`), Segment 4 (`K35`–`K46`), Segment 5 (`K47`–`K60` + `K60a`), Segment 6 (`K61`–`K72`), and Segment 7 (`K73`–`K88`) render as original top-down SVG with a 5 ft grid. That completes all 89 Castle Ravenloft battle maps. The room drawer shows a preview; the full-screen viewer supports zoom/pan, DM vs Player-Safe layers, grid toggle, SVG download, and **Show to Players**. Player View embeds those player-safe maps inside explored rooms. **5 ft Grid: On / Off** on the map toolbar syncs between DM and player displays. DM View can turn **Room Maps** on when you want the same table preview.
 - Session state autosaves to `localStorage`. **Save Code** copies a `RAVENMAP1:` blob. **Reset Fog** clears exploration after confirmation and keeps room notes.
@@ -67,4 +68,4 @@ npx playwright install chromium
 npm test
 ```
 
-Playwright covers DM/player BroadcastChannel sync, spoiler hiding, stair jumps, save/restore, tooltips, IndexedDB references, session export, resolved encounter creature counts, Segment 1–7 battle maps, split-pin recall, room-to-room connector discovery, player fog hiding, embedded table maps, and the 5 ft grid toggle.
+Playwright covers DM/player BroadcastChannel sync, spoiler hiding, stair jumps, save/restore, tooltips, IndexedDB references, session export, resolved encounter creature counts, Segment 1–7 battle maps, split-pin recall, room-to-room connector discovery, player fog hiding, embedded table maps, the 5 ft grid toggle, and Combat Mode initiative tracking.

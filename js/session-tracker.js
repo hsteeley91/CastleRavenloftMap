@@ -26,6 +26,7 @@
       active: false,
       visits: [],
       encounters: [],
+      combats: [],
       noteEdits: {},
       notesAtStart: {},
     };
@@ -39,6 +40,7 @@
       return Object.assign(emptySession(), parsed, {
         visits: Array.isArray(parsed.visits) ? parsed.visits : [],
         encounters: Array.isArray(parsed.encounters) ? parsed.encounters : [],
+        combats: Array.isArray(parsed.combats) ? parsed.combats : [],
         noteEdits: parsed.noteEdits && typeof parsed.noteEdits === 'object' ? parsed.noteEdits : {},
         notesAtStart: parsed.notesAtStart && typeof parsed.notesAtStart === 'object' ? parsed.notesAtStart : {},
       });
@@ -97,7 +99,7 @@
   }
 
   function end(session) {
-    if (!session.active && !session.visits.length && !session.encounters.length) return save(session);
+    if (!session.active && !session.visits.length && !session.encounters.length && !(session.combats && session.combats.length)) return save(session);
     session.active = false;
     session.endedAt = new Date().toISOString();
     return save(session);
@@ -131,6 +133,21 @@
       enemyCount: encounter.enemyCount == null ? null : encounter.enemyCount,
       breakdown: encounter.breakdown || null,
       countRolls: Array.isArray(encounter.countRolls) ? encounter.countRolls : [],
+    });
+    return save(session);
+  }
+
+  function logCombat(session, rooms, summary) {
+    ensureActive(session, rooms);
+    if (!Array.isArray(session.combats)) session.combats = [];
+    session.combats.push({
+      timestamp: (summary && summary.timestamp) || new Date().toISOString(),
+      rounds: summary && summary.rounds,
+      combatantCount: summary && summary.combatantCount,
+      defeated: summary && Array.isArray(summary.defeated) ? summary.defeated.slice() : [],
+      standing: summary && Array.isArray(summary.standing) ? summary.standing.slice() : [],
+      combatants: summary && Array.isArray(summary.combatants) ? summary.combatants.slice() : [],
+      text: (summary && summary.text) || 'Combat ended.',
     });
     return save(session);
   }
@@ -227,6 +244,7 @@
       visits: session.visits.slice(),
       roomNotes,
       encounters: session.encounters.slice(),
+      combats: Array.isArray(session.combats) ? session.combats.slice() : [],
     };
   }
 
@@ -265,6 +283,16 @@
         lines.push('');
       });
     }
+    lines.push('## Combat');
+    lines.push('');
+    if (!recap.combats || !recap.combats.length) {
+      lines.push('_No combat logged._');
+    } else {
+      recap.combats.forEach((fight, idx) => {
+        lines.push((idx + 1) + '. `' + formatTime(fight.timestamp) + '` · ' + (fight.text || 'Combat ended.'));
+      });
+    }
+    lines.push('');
     lines.push('## Encounters Rolled');
     lines.push('');
     if (!recap.encounters.length) {
@@ -314,6 +342,7 @@
     ensureActive,
     logVisit,
     logEncounter,
+    logCombat,
     encounterSummary,
     logNoteEdit,
     visitedRoomIds,

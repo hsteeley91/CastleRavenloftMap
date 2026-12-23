@@ -95,6 +95,12 @@ function markdownFromSession(session) {
     lines.push(row.notes || '_No notes._');
     lines.push('');
   });
+  lines.push('## Combat');
+  lines.push('');
+  (recap.combats || []).forEach((fight, idx) => {
+    lines.push((idx + 1) + '. ' + (fight.timestamp || '') + ' · ' + (fight.text || 'Combat ended.'));
+  });
+  lines.push('');
   lines.push('## Encounters Rolled');
   lines.push('');
   (recap.encounters || []).forEach((enc, idx) => {

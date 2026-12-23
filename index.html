@@ -19,6 +19,7 @@
       </div>
       <nav class="floor-nav" id="floorNav" aria-label="Castle floors"></nav>
       <div class="top-actions" id="dmActions">
+        <button type="button" id="btnCombat" data-testid="btn-combat" aria-pressed="false">Start Combat</button>
         <button type="button" id="btnEncounter" data-testid="btn-encounter">Encounter</button>
         <button type="button" id="btnPins" data-testid="btn-pins">Pins</button>
         <button type="button" id="btnSession" data-testid="btn-session">Session</button>
@@ -92,6 +93,13 @@
             <button type="button" id="zoomReset">Reset view</button>
           </div>
         </div>
+        <section class="player-initiative hidden" id="playerInitiative" data-testid="player-initiative" aria-live="polite">
+          <div class="player-initiative-head">
+            <strong id="playerCombatRound" data-testid="player-combat-round">Round 1</strong>
+            <button type="button" id="btnTogglePlayerInit" data-testid="btn-toggle-player-init">Initiative</button>
+          </div>
+          <ol class="player-initiative-list" id="playerInitiativeList" data-testid="player-initiative-list"></ol>
+        </section>
         <div class="map-viewport" id="mapViewport" data-testid="map-viewport">
           <svg id="castleMap" data-testid="castle-map" role="img" aria-label="Castle Ravenloft floor plan"></svg>
         </div>
@@ -144,6 +152,57 @@
         </div>
         <div class="ref-thumbs" id="roomImageThumbs" data-testid="room-image-thumbs"></div>
       </aside>
+
+      <aside class="combat-drawer hidden" id="combatDrawer" data-testid="combat-drawer">
+        <div class="combat-drawer-head">
+          <div>
+            <p class="room-kicker">Combat Mode</p>
+            <h2 id="combatRound" data-testid="combat-round">Round 1</h2>
+            <p class="hint" id="combatTurnLabel" data-testid="combat-turn-label">Combat not started</p>
+          </div>
+          <button type="button" class="drawer-close" id="btnCloseCombat" data-testid="btn-close-combat" aria-label="Close combat tracker">×</button>
+        </div>
+        <div class="combat-controls">
+          <button type="button" id="btnStartCombat" data-testid="btn-start-combat">Start Combat</button>
+          <button type="button" id="btnNextTurn" data-testid="btn-next-turn">Next Turn</button>
+          <button type="button" id="btnPrevTurn" data-testid="btn-prev-turn">Prev Turn</button>
+          <button type="button" id="btnSortInitiative" data-testid="btn-sort-initiative">Sort by Initiative</button>
+          <button type="button" id="btnRollAllInit" data-testid="btn-roll-all-init">Roll All Initiative</button>
+          <button type="button" id="btnEndCombat" data-testid="btn-end-combat">End Combat</button>
+        </div>
+        <div class="combat-add">
+          <button type="button" id="btnAddParty" data-testid="btn-add-party">Add Party</button>
+          <button type="button" id="btnClearDefeated" data-testid="btn-clear-defeated">Clear Defeated</button>
+        </div>
+        <label class="field">Ravenloft enemy presets
+          <input id="combatPresetSearch" data-testid="combat-preset-search" placeholder="Search Strahd, spawn, zombie…" />
+        </label>
+        <div class="combat-preset-row">
+          <select id="combatPresetSelect" data-testid="combat-preset-select"></select>
+          <input id="combatPresetQty" data-testid="combat-preset-qty" type="number" min="1" max="20" value="1" aria-label="Preset quantity" />
+          <button type="button" id="btnAddPreset" data-testid="btn-add-preset">Add</button>
+        </div>
+        <details class="combat-custom">
+          <summary>Custom Enemy / NPC</summary>
+          <div class="combat-custom-grid">
+            <label class="field">Name <input id="customCombatName" data-testid="custom-combat-name" /></label>
+            <label class="field">Type
+              <select id="customCombatType" data-testid="custom-combat-type">
+                <option value="enemy">Enemy</option>
+                <option value="pc">PC</option>
+                <option value="ally">Ally</option>
+              </select>
+            </label>
+            <label class="field">Qty <input id="customCombatQty" data-testid="custom-combat-qty" type="number" min="1" value="1" /></label>
+            <label class="field">Max HP <input id="customCombatHp" data-testid="custom-combat-hp" type="number" min="1" value="10" /></label>
+            <label class="field">AC <input id="customCombatAc" data-testid="custom-combat-ac" type="number" min="0" value="10" /></label>
+            <label class="field">Init Mod <input id="customCombatInitMod" data-testid="custom-combat-init-mod" type="number" value="0" /></label>
+            <label class="field">Init <input id="customCombatInit" data-testid="custom-combat-init" type="number" placeholder="optional" /></label>
+          </div>
+          <button type="button" id="btnAddCustom" data-testid="btn-add-custom">Add Custom</button>
+        </details>
+        <div id="combatantList" class="combatant-list" data-testid="combatant-list"></div>
+      </aside>
     </main>
 
     <div class="modal hidden" id="pinsModal" data-testid="pins-modal">
@@ -174,6 +233,11 @@
           <p class="encounter-placeholder">Roll to check the halls.</p>
         </div>
         <button type="button" id="btnRollEncounter" data-testid="btn-roll-encounter">Roll d20, then d12+d8</button>
+        <label class="check-row hidden" id="encounterAutoRollRow" data-testid="encounter-auto-roll-row">
+          <input type="checkbox" id="encounterAutoRoll" data-testid="encounter-auto-roll" checked />
+          Auto-roll initiative
+        </label>
+        <button type="button" id="btnSendToCombat" class="hidden" data-testid="btn-send-to-combat">Start Combat with These Enemies →</button>
         <button type="button" id="btnCloseEncounter" data-testid="btn-close-encounter">Close</button>
       </div>
     </div>
@@ -302,6 +366,9 @@
   <script src="js/tooltips.js"></script>
   <script src="js/session-tracker.js"></script>
   <script src="js/dice.js"></script>
+  <script src="src/data/combat-monsters.js"></script>
+  <script src="js/combat.js"></script>
+  <script src="js/combat-ui.js"></script>
   <script src="src/data/battle-maps/segment1-walls.js"></script>
   <script src="src/data/battle-maps/segment2-main.js"></script>
   <script src="src/data/battle-maps/segment3-court.js"></script>
