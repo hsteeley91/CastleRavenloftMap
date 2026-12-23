@@ -70,7 +70,7 @@
     }
 
     function renderCombatant(combatant, currentId) {
-      const defeated = Combat.isDefeated(combatant);
+      const defeated = combatant.type !== 'pc' && Combat.isDefeated(combatant);
       const card = el('article', {
         className: 'combatant-card' +
           (combatant.id === currentId ? ' active-turn' : '') +
@@ -141,121 +141,124 @@
         }));
       }
 
-      const vitals = el('div', { className: 'combatant-vitals' });
-      const hpNow = el('input', {
-        className: 'hp-input',
-        type: 'number',
-        value: String(combatant.hp),
-        'aria-label': 'Current HP for ' + combatant.name,
-        dataset: { testid: 'hp-' + slug(combatant.name) },
-      });
-      const hpMax = el('input', {
-        className: 'hp-input',
-        type: 'number',
-        value: String(combatant.maxHp),
-        'aria-label': 'Max HP for ' + combatant.name,
-        dataset: { testid: 'maxhp-' + slug(combatant.name) },
-      });
-      hpNow.addEventListener('change', () => {
-        mutate((c) => {
-          const row = c.combatants.find((x) => x.id === combatant.id);
-          if (!row) return;
-          row.hp = Math.max(0, Number(hpNow.value) || 0);
+      const tracksHp = combatant.type !== 'pc';
+      if (tracksHp) {
+        const vitals = el('div', { className: 'combatant-vitals' });
+        const hpNow = el('input', {
+          className: 'hp-input',
+          type: 'number',
+          value: String(combatant.hp),
+          'aria-label': 'Current HP for ' + combatant.name,
+          dataset: { testid: 'hp-' + slug(combatant.name) },
         });
-      });
-      hpMax.addEventListener('change', () => {
-        mutate((c) => {
-          const row = c.combatants.find((x) => x.id === combatant.id);
-          if (!row) return;
-          row.maxHp = Math.max(1, Number(hpMax.value) || 1);
-          if (row.hp > row.maxHp) row.hp = row.maxHp;
+        const hpMax = el('input', {
+          className: 'hp-input',
+          type: 'number',
+          value: String(combatant.maxHp),
+          'aria-label': 'Max HP for ' + combatant.name,
+          dataset: { testid: 'maxhp-' + slug(combatant.name) },
         });
-      });
-      vitals.appendChild(el('label', { className: 'mini-field' }, ['HP', hpNow, el('span', { text: '/' }), hpMax]));
-
-      const ac = el('input', {
-        className: 'ac-input',
-        type: 'number',
-        value: String(combatant.ac),
-        'aria-label': 'AC for ' + combatant.name,
-        dataset: { testid: 'ac-' + slug(combatant.name) },
-      });
-      ac.addEventListener('change', () => {
-        mutate((c) => {
-          const row = c.combatants.find((x) => x.id === combatant.id);
-          if (row) row.ac = Math.max(0, Number(ac.value) || 0);
-        });
-      });
-      vitals.appendChild(el('label', { className: 'ac-badge', dataset: { testid: 'ac-badge-' + slug(combatant.name) } }, [
-        el('span', { className: 'ac-shield', text: '🛡' }),
-        ac,
-      ]));
-
-      const temp = el('input', {
-        className: 'hp-input',
-        type: 'number',
-        min: '0',
-        value: String(combatant.tempHp || 0),
-        'aria-label': 'Temp HP for ' + combatant.name,
-        dataset: { testid: 'temphp-' + slug(combatant.name) },
-      });
-      temp.addEventListener('change', () => {
-        mutate((c) => {
-          const row = c.combatants.find((x) => x.id === combatant.id);
-          if (row) row.tempHp = Math.max(0, Number(temp.value) || 0);
-        });
-      });
-      vitals.appendChild(el('label', { className: 'mini-field' }, ['Temp', temp]));
-      card.appendChild(vitals);
-      card.appendChild(hpBar(combatant));
-
-      const hpActions = el('div', { className: 'hp-actions' });
-      [-1, -5, -10, 5].forEach((delta) => {
-        const btn = el('button', {
-          type: 'button',
-          text: (delta > 0 ? '+' : '') + delta,
-          dataset: { testid: 'hpdelta-' + slug(combatant.name) + '-' + delta },
-        });
-        btn.addEventListener('click', () => {
+        hpNow.addEventListener('change', () => {
           mutate((c) => {
             const row = c.combatants.find((x) => x.id === combatant.id);
-            if (row) Combat.applyHpDelta(row, delta);
+            if (!row) return;
+            row.hp = Math.max(0, Number(hpNow.value) || 0);
           });
         });
-        hpActions.appendChild(btn);
-      });
-      const quick = el('input', {
-        className: 'quick-hp',
-        type: 'number',
-        placeholder: '±HP',
-        'aria-label': 'Quick damage or heal for ' + combatant.name,
-        dataset: { testid: 'quickhp-' + slug(combatant.name) },
-      });
-      const applyQuick = (sign) => {
-        const n = Math.abs(Number(quick.value) || 0);
-        if (!n) return;
-        mutate((c) => {
-          const row = c.combatants.find((x) => x.id === combatant.id);
-          if (row) Combat.applyHpDelta(row, sign * n);
+        hpMax.addEventListener('change', () => {
+          mutate((c) => {
+            const row = c.combatants.find((x) => x.id === combatant.id);
+            if (!row) return;
+            row.maxHp = Math.max(1, Number(hpMax.value) || 1);
+            if (row.hp > row.maxHp) row.hp = row.maxHp;
+          });
         });
-        quick.value = '';
-      };
-      const dmgBtn = el('button', {
-        type: 'button',
-        text: 'Dmg',
-        dataset: { testid: 'quick-dmg-' + slug(combatant.name) },
-      });
-      const healBtn = el('button', {
-        type: 'button',
-        text: 'Heal',
-        dataset: { testid: 'quick-heal-' + slug(combatant.name) },
-      });
-      dmgBtn.addEventListener('click', () => applyQuick(-1));
-      healBtn.addEventListener('click', () => applyQuick(1));
-      hpActions.appendChild(quick);
-      hpActions.appendChild(dmgBtn);
-      hpActions.appendChild(healBtn);
-      card.appendChild(hpActions);
+        vitals.appendChild(el('label', { className: 'mini-field' }, ['HP', hpNow, el('span', { text: '/' }), hpMax]));
+
+        const ac = el('input', {
+          className: 'ac-input',
+          type: 'number',
+          value: String(combatant.ac),
+          'aria-label': 'AC for ' + combatant.name,
+          dataset: { testid: 'ac-' + slug(combatant.name) },
+        });
+        ac.addEventListener('change', () => {
+          mutate((c) => {
+            const row = c.combatants.find((x) => x.id === combatant.id);
+            if (row) row.ac = Math.max(0, Number(ac.value) || 0);
+          });
+        });
+        vitals.appendChild(el('label', { className: 'ac-badge', dataset: { testid: 'ac-badge-' + slug(combatant.name) } }, [
+          el('span', { className: 'ac-shield', text: '🛡' }),
+          ac,
+        ]));
+
+        const temp = el('input', {
+          className: 'hp-input',
+          type: 'number',
+          min: '0',
+          value: String(combatant.tempHp || 0),
+          'aria-label': 'Temp HP for ' + combatant.name,
+          dataset: { testid: 'temphp-' + slug(combatant.name) },
+        });
+        temp.addEventListener('change', () => {
+          mutate((c) => {
+            const row = c.combatants.find((x) => x.id === combatant.id);
+            if (row) row.tempHp = Math.max(0, Number(temp.value) || 0);
+          });
+        });
+        vitals.appendChild(el('label', { className: 'mini-field' }, ['Temp', temp]));
+        card.appendChild(vitals);
+        card.appendChild(hpBar(combatant));
+
+        const hpActions = el('div', { className: 'hp-actions' });
+        [-1, -5, -10, 5].forEach((delta) => {
+          const btn = el('button', {
+            type: 'button',
+            text: (delta > 0 ? '+' : '') + delta,
+            dataset: { testid: 'hpdelta-' + slug(combatant.name) + '-' + delta },
+          });
+          btn.addEventListener('click', () => {
+            mutate((c) => {
+              const row = c.combatants.find((x) => x.id === combatant.id);
+              if (row) Combat.applyHpDelta(row, delta);
+            });
+          });
+          hpActions.appendChild(btn);
+        });
+        const quick = el('input', {
+          className: 'quick-hp',
+          type: 'number',
+          placeholder: '±HP',
+          'aria-label': 'Quick damage or heal for ' + combatant.name,
+          dataset: { testid: 'quickhp-' + slug(combatant.name) },
+        });
+        const applyQuick = (sign) => {
+          const n = Math.abs(Number(quick.value) || 0);
+          if (!n) return;
+          mutate((c) => {
+            const row = c.combatants.find((x) => x.id === combatant.id);
+            if (row) Combat.applyHpDelta(row, sign * n);
+          });
+          quick.value = '';
+        };
+        const dmgBtn = el('button', {
+          type: 'button',
+          text: 'Dmg',
+          dataset: { testid: 'quick-dmg-' + slug(combatant.name) },
+        });
+        const healBtn = el('button', {
+          type: 'button',
+          text: 'Heal',
+          dataset: { testid: 'quick-heal-' + slug(combatant.name) },
+        });
+        dmgBtn.addEventListener('click', () => applyQuick(-1));
+        healBtn.addEventListener('click', () => applyQuick(1));
+        hpActions.appendChild(quick);
+        hpActions.appendChild(dmgBtn);
+        hpActions.appendChild(healBtn);
+        card.appendChild(hpActions);
+      }
 
       const chips = el('div', { className: 'condition-chips', dataset: { testid: 'conditions-' + slug(combatant.name) } });
       Combat.CONDITIONS.forEach((cond) => {
@@ -336,12 +339,6 @@
         btn.textContent = Combat.toolbarLabel(c);
         btn.setAttribute('aria-pressed', c.panelOpen ? 'true' : 'false');
       }
-      const startToolbar = document.getElementById('btnStartCombatToolbar');
-      if (startToolbar) {
-        startToolbar.classList.toggle('combat-running', !!c.active);
-        startToolbar.classList.toggle('active', !!c.active);
-        startToolbar.textContent = Combat.startToolbarLabel(c);
-      }
     }
 
     function renderPlayer() {
@@ -367,17 +364,11 @@
         });
         item.appendChild(el('span', { className: 'player-init-score', text: row.initiative == null ? '—' : String(row.initiative) }));
         item.appendChild(el('strong', { text: row.name }));
-        if (row.type === 'enemy') {
+        if (row.type === 'enemy' || row.type === 'ally') {
           item.appendChild(el('span', {
             className: 'health-badge status-' + String(row.status || 'Healthy').toLowerCase(),
             text: row.status || 'Healthy',
             dataset: { testid: 'player-status-' + slug(row.name) },
-          }));
-        } else if (row.hp != null) {
-          item.appendChild(el('span', {
-            className: 'player-pc-hp',
-            text: row.hp + '/' + row.maxHp + ' HP',
-            dataset: { testid: 'player-hp-' + slug(row.name) },
           }));
         }
         (row.conditions || []).forEach((cond) => {
@@ -398,15 +389,6 @@
       if (btnCombat) {
         btnCombat.addEventListener('click', () => {
           mutate((c) => { c.panelOpen = !c.panelOpen; });
-        });
-      }
-      const startToolbar = document.getElementById('btnStartCombatToolbar');
-      if (startToolbar) {
-        startToolbar.addEventListener('click', () => {
-          mutate((c) => {
-            c.panelOpen = true;
-            if (!c.active && c.combatants.length) Combat.startCombat(c);
-          });
           const drawerEl = document.getElementById('combatDrawer');
           if (drawerEl) drawerEl.scrollTop = 0;
         });

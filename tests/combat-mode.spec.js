@@ -135,9 +135,8 @@ test.describe('Combat Mode', () => {
     expect(verified.sword).toMatchObject({ ac: 17, hp: 17, initMod: 2 });
     expect(verified.commoner).toMatchObject({ ac: 10, hp: 4, initMod: 0 });
 
-    await dm.getByTestId('btn-start-combat-toolbar').click();
-    await expect(dm.getByTestId('combat-drawer')).toBeVisible();
-    await dm.locator('#btnCloseCombat').click();
+    await expect(dm.getByTestId('btn-combat')).toHaveText('Start Combat');
+    await expect(dm.getByTestId('btn-start-combat-toolbar')).toHaveCount(0);
     await dm.getByTestId('btn-combat').click();
     await expect(dm.getByTestId('combat-drawer')).toBeVisible();
     await expect(dm.getByTestId('combat-round')).toHaveText('Round 1');
@@ -145,6 +144,30 @@ test.describe('Combat Mode', () => {
     await dm.getByTestId('btn-add-party').click();
     await expect(dm.getByTestId('combatant-list')).toContainText('Ismark');
     await expect(dm.getByTestId('combatant-list')).toContainText('Ireena');
+    await expect(dm.getByTestId('hp-dina')).toHaveCount(0);
+    await expect(dm.getByTestId('maxhp-dina')).toHaveCount(0);
+    await expect(dm.getByTestId('temphp-dina')).toHaveCount(0);
+    await expect(dm.getByTestId('hpdelta-dina--1')).toHaveCount(0);
+    await expect(dm.locator('[data-combatant-name="Dina"] .hp-bar')).toHaveCount(0);
+    await expect(dm.getByTestId('cond-dina-Concentrating')).toBeVisible();
+    await expect(dm.getByTestId('note-dina')).toBeVisible();
+    await expect(dm.getByTestId('hp-ismark')).toHaveValue('58');
+    await expect(dm.getByTestId('ac-ismark')).toHaveValue('17');
+    await expect(dm.getByTestId('hp-ireena')).toHaveValue('14');
+    await expect(dm.getByTestId('ac-ireena')).toHaveValue('15');
+    await expect.poll(async () => dm.evaluate(() => {
+      const combat = window.RAVEN_APP.getState().combat;
+      const byName = Object.fromEntries(combat.combatants.map((c) => [c.name, c]));
+      return {
+        dina: byName.Dina && byName.Dina.type,
+        ismark: byName.Ismark && { type: byName.Ismark.type, hp: byName.Ismark.hp, ac: byName.Ismark.ac, initMod: byName.Ismark.initMod },
+        ireena: byName.Ireena && { type: byName.Ireena.type, hp: byName.Ireena.hp, ac: byName.Ireena.ac, initMod: byName.Ireena.initMod },
+      };
+    })).toEqual({
+      dina: 'pc',
+      ismark: { type: 'ally', hp: 58, ac: 17, initMod: 1 },
+      ireena: { type: 'ally', hp: 14, ac: 15, initMod: 1 },
+    });
 
     await dm.getByTestId('combat-preset-search').fill('Strahd Zombie');
     await dm.getByTestId('combat-preset-select').selectOption('strahd-zombie');
@@ -206,10 +229,7 @@ test.describe('Combat Mode', () => {
 
     await dm.getByTestId('btn-start-combat').click();
     await expect(dm.getByTestId('combat-turn-label')).toContainText('Ismark');
-    await expect(dm.getByTestId('btn-combat')).toContainText('Round 1');
-    await expect(dm.getByTestId('btn-combat')).toContainText('Ismark');
-    await expect(dm.getByTestId('btn-start-combat-toolbar')).toContainText('Round 1');
-    await expect(dm.getByTestId('btn-start-combat-toolbar')).toContainText('Ismark');
+    await expect(dm.getByTestId('btn-combat')).toHaveText('Combat · Round 1 · Ismark');
 
     await dm.getByTestId('ac-strahd-zombie-1').fill('9');
     await dm.getByTestId('ac-strahd-zombie-1').dispatchEvent('change');
@@ -266,7 +286,7 @@ test.describe('Combat Mode', () => {
       await dm.getByTestId('btn-next-turn').click();
     }
     await expect(dm.getByTestId('combat-round')).toHaveText('Round 2');
-    await expect(dm.getByTestId('btn-combat')).toContainText('Round 2');
+    await expect(dm.getByTestId('btn-combat')).toContainText('Combat · Round 2');
 
     await dm.locator('#btnCloseCombat').click();
     await dm.getByTestId('floor-main').click();
@@ -278,6 +298,11 @@ test.describe('Combat Mode', () => {
     await dm.getByTestId('btn-combat').click();
     await expect(dm.getByTestId('combat-drawer')).toBeVisible();
 
+    const floorTops = await dm.locator('#floorNav button').evaluateAll((buttons) => buttons.map((btn) => Math.round(btn.getBoundingClientRect().top)));
+    expect(new Set(floorTops).size).toBe(1);
+    await expect(dm.locator('#dmActions button')).toHaveCount(9);
+    await dm.locator('[data-combatant-name="Ismark"]').scrollIntoViewIfNeeded();
+    await expect(dm.getByTestId('cond-ismark-Concentrating')).toBeVisible();
     await dm.locator('[data-combatant-name="Vampire Spawn"]').scrollIntoViewIfNeeded();
     await dm.screenshot({ path: path.join(ARTIFACTS, 'combat_dm_desktop.png') });
 
@@ -293,6 +318,13 @@ test.describe('Combat Mode', () => {
     await expect(player.getByTestId('player-initiative-list')).toContainText('Poisoned');
     await expect(player.getByTestId('player-initiative-list')).toContainText('Prone');
     await expect(player.getByTestId('player-initiative-list')).toContainText('Concentrating');
+    await expect(player.getByTestId('player-hp-ismark')).toHaveCount(0);
+    await expect(player.getByTestId('player-combatant-dina')).not.toContainText('HP');
+    await expect(player.getByTestId('player-combatant-ismark')).not.toContainText('HP');
+    await expect(player.getByTestId('player-combatant-ismark')).not.toContainText('58');
+    await expect(player.getByTestId('player-status-ismark')).toHaveText('Healthy');
+    await expect(player.getByTestId('player-status-ireena')).toHaveText('Healthy');
+    await expect(player.getByTestId('player-combatant-ismark')).toContainText('Concentrating');
     await expect(player.getByTestId('player-status-strahd-zombie-1')).toHaveText('Defeated');
     await expect(player.getByTestId('player-combatant-gargoyle')).toHaveCount(0);
     await expect(player.getByTestId('player-initiative-list')).not.toContainText('Gargoyle');
@@ -303,11 +335,11 @@ test.describe('Combat Mode', () => {
     expect(playerText).not.toMatch(/AC\s*15/i);
     const payload = await dm.evaluate(() => window.RAVEN_APP.playerPayload().combat);
     expect(payload.combatants.some((c) => c.name === 'Gargoyle')).toBeFalsy();
-    payload.combatants.filter((c) => c.type === 'enemy').forEach((enemy) => {
-      expect(enemy.hp).toBeUndefined();
-      expect(enemy.maxHp).toBeUndefined();
-      expect(enemy.ac).toBeUndefined();
-      expect(enemy.hidden).toBeUndefined();
+    payload.combatants.filter((c) => c.type === 'enemy' || c.type === 'ally' || c.type === 'pc').forEach((row) => {
+      expect(row.hp).toBeUndefined();
+      expect(row.maxHp).toBeUndefined();
+      expect(row.ac).toBeUndefined();
+      if (row.type === 'enemy') expect(row.hidden).toBeUndefined();
     });
     const spawn = payload.combatants.find((c) => c.name === 'Vampire Spawn');
     expect(spawn.status).toBe('Healthy');

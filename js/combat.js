@@ -83,7 +83,8 @@
   }
 
   function isDefeated(combatant) {
-    return !combatant || combatant.hp <= 0;
+    if (!combatant || combatant.type === 'pc') return false;
+    return combatant.hp <= 0;
   }
 
   function healthStatus(hp, maxHp) {
@@ -281,24 +282,31 @@
     return added;
   }
 
+  const PARTY_DEFAULTS = {
+    Ismark: { type: 'ally', hp: 58, ac: 17, initMod: 1, cr: '3', speed: '30 ft.', tags: ['Veteran', 'Ally'] },
+    Ireena: { type: 'ally', hp: 14, ac: 15, initMod: 1, cr: '1/8', speed: '30 ft.', tags: ['Noble', 'Ally'] },
+  };
+
   function addParty(combat, partyNames) {
     const names = Array.isArray(partyNames) ? partyNames : [];
-    const present = new Set(
-      combat.combatants.filter((c) => c.type === 'pc').map((c) => c.name)
-    );
+    const present = new Set(combat.combatants.map((c) => c.name));
     const added = [];
     names.forEach((name) => {
       if (present.has(name)) return;
-      const pc = makeCombatant({
+      const preset = PARTY_DEFAULTS[name] || { type: 'pc', hp: 1, ac: 10, initMod: 0 };
+      const member = makeCombatant({
         name,
-        type: 'pc',
-        hp: 30,
-        maxHp: 30,
-        ac: 14,
-        initMod: 0,
+        type: preset.type,
+        hp: preset.hp,
+        maxHp: preset.hp,
+        ac: preset.ac,
+        initMod: preset.initMod,
+        cr: preset.cr || '',
+        speed: preset.speed || '',
+        tags: preset.tags || [],
       });
-      combat.combatants.push(pc);
-      added.push(pc);
+      combat.combatants.push(member);
+      added.push(member);
       present.add(name);
     });
     return added;
@@ -419,7 +427,7 @@
           ? c.conditions.filter((cond) => CONDITIONS.indexOf(cond) !== -1)
           : [];
         const initiative = c.initiative === '' || c.initiative == null ? null : clampInt(c.initiative, null);
-        const alreadySafe = type === 'enemy' && c.status && c.hp == null;
+        const alreadySafe = (type === 'enemy' || type === 'ally') && c.status && c.hp == null;
         const row = {
           id: String(c.id || ''),
           name: String(c.name || 'Combatant'),
@@ -427,13 +435,10 @@
           initiative,
           conditions,
           note: type === 'enemy' ? '' : String(c.note || ''),
-          status: alreadySafe ? c.status : healthStatus(c.hp, c.maxHp),
+          status: type === 'pc' ? '' : (alreadySafe ? c.status : healthStatus(c.hp, c.maxHp)),
         };
-        if (type !== 'enemy') {
-          row.hp = Math.max(0, clampInt(c.hp, 0));
-          row.maxHp = Math.max(1, clampInt(c.maxHp, 1));
-          row.tempHp = Math.max(0, clampInt(c.tempHp, 0));
-          row.ac = Math.max(0, clampInt(c.ac, 10));
+        if (type === 'pc') {
+          row.note = String(c.note || '');
         }
         return row;
       }),
@@ -475,17 +480,10 @@
   }
 
   function toolbarLabel(combat) {
-    if (!combat || !combat.active) return 'Combat Mode';
-    const current = currentCombatant(combat);
-    const turn = current ? current.name : '—';
-    return 'Combat · Round ' + combat.round + ' · ' + turn;
-  }
-
-  function startToolbarLabel(combat) {
     if (!combat || !combat.active) return 'Start Combat';
     const current = currentCombatant(combat);
     const turn = current ? current.name : '—';
-    return 'Round ' + combat.round + ' · ' + turn;
+    return 'Combat · Round ' + combat.round + ' · ' + turn;
   }
 
   global.RavenCombat = {
@@ -518,6 +516,5 @@
     combatSummary,
     endCombat,
     toolbarLabel,
-    startToolbarLabel,
   };
 })(window);
