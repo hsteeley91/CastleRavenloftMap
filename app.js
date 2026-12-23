@@ -50,6 +50,8 @@
   let lightboxIndex = 0;
   let tooltip = null;
   let battleUi = null;
+  let combatUi = null;
+  let lastEncounterResult = null;
 
   function defaultState() {
     const rooms = {};
@@ -74,6 +76,7 @@
       connectors: CONNECTORS.defaultConnectorState(),
       gridOn: true,
       showRoomMaps: false,
+      combat: window.RavenCombat.emptyCombat(),
     };
   }
 
@@ -119,6 +122,9 @@
         base.connectors[id].explicit = !!incoming.connectors[id].explicit;
       }
     });
+    base.combat = isPlayer
+      ? window.RavenCombat.playerCombatPayload(incoming.combat)
+      : window.RavenCombat.mergeCombat(incoming.combat);
     return base;
   }
 
@@ -156,6 +162,7 @@
       pins,
       connectors,
       gridOn: state.gridOn !== false,
+      combat: window.RavenCombat.playerCombatPayload(state.combat),
     };
   }
 
@@ -188,6 +195,7 @@
       state.connectors[id].explicit = !!(remote && remote.explicit);
     });
     if (payload.gridOn !== undefined) state.gridOn = payload.gridOn !== false;
+    state.combat = payload.combat || window.RavenCombat.playerCombatPayload(null);
     persist();
     render();
     applyGridUi();
@@ -1408,6 +1416,23 @@
       body.appendChild(block);
     });
 
+    const combatHead = document.createElement('h3');
+    combatHead.textContent = 'Combat';
+    body.appendChild(combatHead);
+    const combatList = document.createElement('ul');
+    combatList.dataset.testid = 'recap-combats';
+    (recap.combats || []).forEach((fight) => {
+      const li = document.createElement('li');
+      li.textContent = window.RavenSession.formatTime(fight.timestamp) + ' · ' + (fight.text || 'Combat ended.');
+      combatList.appendChild(li);
+    });
+    if (!recap.combats || !recap.combats.length) {
+      const li = document.createElement('li');
+      li.textContent = 'No combat logged.';
+      combatList.appendChild(li);
+    }
+    body.appendChild(combatList);
+
     const encHead = document.createElement('h3');
     encHead.textContent = 'Encounters Rolled';
     body.appendChild(encHead);
@@ -1592,6 +1617,7 @@
     renderPins();
     updateSessionUi();
     applyGridUi();
+    if (combatUi) combatUi.render();
     if (!isPlayer && selectedRoom && !els.drawer.classList.contains('hidden')) {
       document.getElementById('drawerStatus').textContent = roomStatus(selectedRoom);
       renderDrawerSplitPins(selectedRoom);
@@ -1895,6 +1921,11 @@
     bindSessionUi();
   }
 
+  function commitCombat(next) {
+    state.combat = window.RavenCombat.mergeCombat(next);
+    publish();
+  }
+
   function renderEncounterResult(result) {
     const box = document.getElementById('encounterResult');
     box.replaceChildren();
@@ -1909,6 +1940,7 @@
       none.textContent = 'No random encounter.';
       box.appendChild(rolls);
       box.appendChild(none);
+      if (combatUi) combatUi.setLastEncounter(result);
       return;
     }
     rolls.textContent = 'd20 = ' + result.d20 + ' · d12+d8 = ' + result.d12 + '+' + result.d8 + ' = ' + result.total;
@@ -1925,6 +1957,7 @@
       breakdown.textContent = result.breakdown;
       box.appendChild(breakdown);
     }
+    if (combatUi) combatUi.setLastEncounter(result);
   }
 
   function rollEncounter() {
@@ -1932,7 +1965,8 @@
     const d20 = dice.rollDie(20);
     if (d20 < 18) {
       const text = dice.formatEncounterText({ d20, triggered: false });
-      renderEncounterResult({ d20, triggered: false });
+      lastEncounterResult = { d20, triggered: false };
+      renderEncounterResult(lastEncounterResult);
       session = window.RavenSession.logEncounter(session, state.rooms, { d20, text, triggered: false });
       updateSessionUi();
       return;
@@ -1947,12 +1981,14 @@
       resolved: resolved.resolved,
       breakdown: resolved.breakdown,
     });
-    renderEncounterResult({
+    lastEncounterResult = {
       d20, d12, d8, total, triggered: true,
       formula: resolved.formula,
       resolved: resolved.resolved,
       breakdown: resolved.breakdown,
-    });
+      enemyCount: resolved.enemyCount,
+    };
+    renderEncounterResult(lastEncounterResult);
     session = window.RavenSession.logEncounter(session, state.rooms, {
       d20, d12, d8, total, text, triggered: true,
       formula: resolved.formula,
@@ -1985,6 +2021,17 @@
       getGridOn: gridIsOn,
       onGridToggle: (on) => setGridOn(on),
       onStatus: (msg) => { if (els.syncStatus) els.syncStatus.textContent = msg; },
+    });
+
+    combatUi = window.RavenCombatUi.createUi({
+      isPlayer,
+      getCombat: () => state.combat,
+      commit: commitCombat,
+      getPartyNames: () => DATA.PARTY_MEMBERS.slice(),
+      onEndCombat: (summary) => {
+        session = window.RavenSession.logCombat(session, state.rooms, summary);
+        updateSessionUi();
+      },
     });
 
     setupPanZoom();
@@ -2046,6 +2093,7 @@
     battleUi: () => battleUi,
     recallSplitPin,
     reuniteAllPins,
+    commitCombat,
   };
 
   init();
