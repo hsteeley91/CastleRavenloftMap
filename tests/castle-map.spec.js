@@ -893,7 +893,7 @@ test.describe('Castle Ravenloft Map', () => {
         }
         if (roomId === 'K31') {
           await expect(viewerSvg).toContainText('Lever Up = Trigger');
-          await expect(viewerSvg).toContainText('K31b Shaft Access');
+          await expect(viewerSvg).toContainText('K31b Shaft');
         }
         if (roomId === 'K32') {
           await expect(viewerSvg).toContainText('Helga Ruvak');

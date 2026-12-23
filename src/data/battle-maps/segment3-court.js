@@ -54,7 +54,7 @@
       playerNotes: [
         { x: 5, y: 4.6, text: 'Audience hall' },
         { x: 2.55, y: 6.9, text: 'Broken lattice' },
-        { x: 5, y: 10.15, text: 'Marble dais' },
+        { x: 7.15, y: 11.55, text: 'Marble dais' },
       ],
       exits: [
         { x: 2.2, y: 0.85, text: '→ K19' },
