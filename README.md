@@ -46,7 +46,7 @@ For a public tunnel, expose port 8787 and put the `wss://` URL in the Sync URL f
 - Room drawer **Reference Images** accepts file picker, drag-and-drop, or clipboard paste. Thumbnails open a lightbox. **Show to Players** is off until clicked and then sends a compressed handout.
 - **Encounter** rolls the castle check (`d20`, then `d12+d8` on 18+). Creature-count formulas such as `1d4+1` are rolled automatically, and the modal shows the exact enemy total plus the dice breakdown.
 - **Session Tracker** logs rooms marked Current or newly Explored, DM notes, and encounter rolls, including resolved enemy counts. Recap can save to the sync server, copy Markdown for Google Docs, or download JSON/Markdown.
-- **Room battle maps** for Segment 1 (`K1`–`K6`) and Segment 2 (`K7`–`K24`) render as original top-down SVG with a 5 ft grid. The room drawer shows a preview; the full-screen viewer supports zoom/pan, DM vs Player-Safe layers, grid toggle, SVG download, and **Show to Players**. Later segments can register in `src/data/battle-maps/`.
+- **Room battle maps** for Segment 1 (`K1`–`K6`), Segment 2 (`K7`–`K24`), and Segment 3 (`K25`–`K34`) render as original top-down SVG with a 5 ft grid. The room drawer shows a preview; the full-screen viewer supports zoom/pan, DM vs Player-Safe layers, grid toggle, SVG download, and **Show to Players**. Later segments can register in `src/data/battle-maps/`.
 - Session state autosaves to `localStorage`. **Save Code** copies a `RAVENMAP1:` blob. **Reset Fog** clears exploration after confirmation and keeps room notes.
 
 ## GitHub Pages
@@ -65,4 +65,4 @@ npx playwright install chromium
 npm test
 ```
 
-Playwright covers DM/player BroadcastChannel sync, spoiler hiding, stair jumps, save/restore, tooltips, IndexedDB references, session export, resolved encounter creature counts, Segment 1–2 battle maps, and split-pin recall.
+Playwright covers DM/player BroadcastChannel sync, spoiler hiding, stair jumps, save/restore, tooltips, IndexedDB references, session export, resolved encounter creature counts, Segment 1–3 battle maps, and split-pin recall.
