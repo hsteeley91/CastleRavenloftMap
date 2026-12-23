@@ -69,6 +69,8 @@
       smoke: key + '-smoke',
       star: key + '-star',
       silk: key + '-silk',
+      slate: key + '-slate',
+      witch: key + '-witch',
     };
 
     addPattern(defs, ids.cobble, 14, (p) => {
@@ -257,6 +259,19 @@
       p.appendChild(svgEl('path', { d: 'M3 0 V14 M10 0 V14', stroke: '#8a2834', 'stroke-width': 0.45, opacity: 0.5 }));
     });
 
+    addPattern(defs, ids.slate, 16, (p) => {
+      p.appendChild(svgEl('rect', { width: 16, height: 16, fill: '#2a3038' }));
+      p.appendChild(svgEl('polygon', { points: '0,2 8,0 16,2 16,8 8,10 0,8', fill: '#3a4450', stroke: '#1a2028', 'stroke-width': 0.6 }));
+      p.appendChild(svgEl('polygon', { points: '0,9 8,7 16,9 16,15 8,16 0,15', fill: '#323a44', stroke: '#1a2028', 'stroke-width': 0.6 }));
+      p.appendChild(svgEl('path', { d: 'M2 4 L7 3 M9 12 L14 11', stroke: '#6a7a88', 'stroke-width': 0.45, opacity: 0.45 }));
+    });
+
+    const witch = svgEl('radialGradient', { id: ids.witch, cx: '50%', cy: '50%', r: '50%' });
+    witch.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#7dff9a', 'stop-opacity': 0.72 }));
+    witch.appendChild(svgEl('stop', { offset: '40%', 'stop-color': '#2aaa58', 'stop-opacity': 0.32 }));
+    witch.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#146030', 'stop-opacity': 0 }));
+    defs.appendChild(witch);
+
     return {
       cobble: 'url(#' + ids.cobble + ')',
       flag: 'url(#' + ids.flag + ')',
@@ -289,6 +304,8 @@
       smoke: 'url(#' + ids.smoke + ')',
       star: 'url(#' + ids.star + ')',
       silk: 'url(#' + ids.silk + ')',
+      slate: 'url(#' + ids.slate + ')',
+      witch: 'url(#' + ids.witch + ')',
     };
   }
 
@@ -307,6 +324,7 @@
     if (kind === 'lace') return paints.lace;
     if (kind === 'shaft') return paints.shaft;
     if (kind === 'drop') return paints.drop;
+    if (kind === 'slate' || kind === 'roof') return paints.slate;
     return paints.cobble;
   }
 
@@ -2140,6 +2158,371 @@
     }));
   }
 
+  function drawCurvedWall(group, wall, paints) {
+    const cx = gx(wall.cx);
+    const cy = gy(wall.cy);
+    const rOuter = wall.rOuter * SQ;
+    const rInner = (wall.rInner == null ? wall.rOuter - 0.42 : wall.rInner) * SQ;
+    const a0 = ((wall.startDeg == null ? 200 : wall.startDeg) * Math.PI) / 180;
+    const a1 = ((wall.endDeg == null ? 340 : wall.endDeg) * Math.PI) / 180;
+    const large = Math.abs(a1 - a0) > Math.PI ? 1 : 0;
+    const sweep = a1 > a0 ? 1 : 0;
+    const d = 'M' + (cx + Math.cos(a0) * rOuter) + ',' + (cy + Math.sin(a0) * rOuter)
+      + ' A' + rOuter + ',' + rOuter + ' 0 ' + large + ' ' + sweep + ' ' + (cx + Math.cos(a1) * rOuter) + ',' + (cy + Math.sin(a1) * rOuter)
+      + ' L' + (cx + Math.cos(a1) * rInner) + ',' + (cy + Math.sin(a1) * rInner)
+      + ' A' + rInner + ',' + rInner + ' 0 ' + large + ' ' + (1 - sweep) + ' ' + (cx + Math.cos(a0) * rInner) + ',' + (cy + Math.sin(a0) * rInner)
+      + ' Z';
+    group.appendChild(svgEl('path', {
+      d, fill: paints.stone, stroke: '#1a1612', 'stroke-width': 2, filter: paints.wallShadow,
+    }));
+  }
+
+  function drawCircularBattlement(group, item, paints) {
+    const cx = gx(item.cx);
+    const cy = gy(item.cy);
+    const rOuter = item.rOuter * SQ;
+    const rInner = (item.rInner == null ? item.rOuter - 0.45 : item.rInner) * SQ;
+    const d = 'M' + (cx + rOuter) + ',' + cy
+      + ' A' + rOuter + ',' + rOuter + ' 0 1 0 ' + (cx - rOuter) + ',' + cy
+      + ' A' + rOuter + ',' + rOuter + ' 0 1 0 ' + (cx + rOuter) + ',' + cy
+      + ' M' + (cx + rInner) + ',' + cy
+      + ' A' + rInner + ',' + rInner + ' 0 1 1 ' + (cx - rInner) + ',' + cy
+      + ' A' + rInner + ',' + rInner + ' 0 1 1 ' + (cx + rInner) + ',' + cy;
+    group.appendChild(svgEl('path', {
+      d, fill: paints.stone, 'fill-rule': 'evenodd',
+      stroke: '#1a1612', 'stroke-width': 2, filter: paints.wallShadow,
+    }));
+    const merlons = item.merlons || Math.max(12, Math.round(item.rOuter * 6));
+    const gap = item.gapDeg || 0;
+    for (let i = 0; i < merlons; i++) {
+      const a = (i / merlons) * Math.PI * 2;
+      const deg = ((a * 180) / Math.PI + 360) % 360;
+      if (gap && Math.abs(((deg - gap + 540) % 360) - 180) < 18) continue;
+      const mx = cx + Math.cos(a) * ((rOuter + rInner) / 2);
+      const my = cy + Math.sin(a) * ((rOuter + rInner) / 2);
+      group.appendChild(svgEl('rect', {
+        x: mx - 3.2, y: my - 3.2, width: 6.4, height: 6.4,
+        fill: '#2a241e', stroke: '#6d6254', 'stroke-width': 0.5,
+        transform: 'rotate(' + ((a * 180) / Math.PI) + ' ' + mx + ' ' + my + ')',
+      }));
+    }
+  }
+
+  function drawCauldron(group, pot, paints) {
+    const cx = gx(pot.x);
+    const cy = gy(pot.y);
+    const r = (pot.r || 0.85) * SQ;
+    group.appendChild(svgEl('circle', { cx, cy, r: r * 1.85, fill: paints.witch, opacity: 0.95 }));
+    group.appendChild(svgEl('ellipse', {
+      cx, cy: cy + r * 0.18, rx: r, ry: r * 0.82, fill: '#1a1a1c', stroke: '#4a4a50', 'stroke-width': 1.4,
+    }));
+    group.appendChild(svgEl('ellipse', {
+      cx, cy: cy - r * 0.12, rx: r * 0.78, ry: r * 0.48, fill: '#143820', stroke: '#2aaa58', 'stroke-width': 0.8,
+    }));
+    group.appendChild(svgEl('ellipse', {
+      cx: cx - r * 0.18, cy: cy - r * 0.22, rx: r * 0.28, ry: r * 0.14, fill: '#7dff9a', opacity: 0.45,
+    }));
+    [[-0.92, 0.1], [0.92, 0.1]].forEach(([dx, dy]) => {
+      group.appendChild(svgEl('path', {
+        d: 'M' + (cx + dx * r) + ',' + (cy + dy * r) + ' q' + (dx * 6) + ' -8 ' + (dx * 2) + ' -12',
+        fill: 'none', stroke: '#3a3a40', 'stroke-width': 1.6,
+      }));
+    });
+    for (let i = 0; i < 4; i++) {
+      const steam = svgEl('ellipse', {
+        cx: cx + (i - 1.5) * 5, cy: cy - r - 6 - i * 3, rx: 5 + i, ry: 3.2,
+        fill: paints.witch, opacity: 0.55,
+      });
+      steam.appendChild(svgEl('animate', {
+        attributeName: 'opacity', values: '0.25;0.7;0.3;0.65;0.25', dur: (2.2 + i * 0.3) + 's', repeatCount: 'indefinite',
+      }));
+      group.appendChild(steam);
+    }
+  }
+
+  function drawStool(group, stool) {
+    const cx = gx(stool.x);
+    const cy = gy(stool.y);
+    group.appendChild(svgEl('circle', {
+      cx, cy, r: 5.4, fill: '#3a2718', stroke: '#1a120c', 'stroke-width': 0.9,
+    }));
+    group.appendChild(svgEl('circle', { cx, cy, r: 2.2, fill: '#5a3a22' }));
+    [[-3.4, 3.6], [3.4, 3.6], [0, -4.2]].forEach(([dx, dy]) => {
+      group.appendChild(svgEl('circle', { cx: cx + dx, cy: cy + dy, r: 1.1, fill: '#2a1b10' }));
+    });
+  }
+
+  function drawShreddedCouch(group, couch) {
+    const x = gx(couch.x);
+    const y = gy(couch.y);
+    const w = (couch.w || 1.5) * SQ;
+    const h = (couch.h || 0.7) * SQ;
+    const rot = couch.rot || 0;
+    const g = svgEl('g', { transform: 'rotate(' + rot + ' ' + (x + w / 2) + ' ' + (y + h / 2) + ')' });
+    g.appendChild(svgEl('rect', {
+      x, y, width: w, height: h, rx: 3, fill: '#4a2830', stroke: '#2a1418', 'stroke-width': 0.9, opacity: 0.92,
+    }));
+    g.appendChild(svgEl('path', {
+      d: 'M' + (x + 3) + ',' + (y + 4) + ' L' + (x + w * 0.35) + ',' + (y + h - 3)
+        + ' M' + (x + w * 0.55) + ',' + (y + 3) + ' L' + (x + w - 4) + ',' + (y + h - 4)
+        + ' M' + (x + 6) + ',' + (y + h * 0.55) + ' L' + (x + w - 5) + ',' + (y + 5),
+      fill: 'none', stroke: '#c4b08a', 'stroke-width': 0.7, opacity: 0.7,
+    }));
+    g.appendChild(svgEl('ellipse', {
+      cx: x + w * 0.3, cy: y + h * 0.55, rx: 4, ry: 2.4, fill: '#d8c8a0', opacity: 0.45,
+    }));
+    group.appendChild(g);
+  }
+
+  function drawJarTable(group, table, paints) {
+    const x = gx(table.x);
+    const y = gy(table.y);
+    const w = (table.w || 3.2) * SQ;
+    const h = (table.h || 0.7) * SQ;
+    group.appendChild(svgEl('rect', {
+      x, y, width: w, height: h, fill: paints.oak, stroke: '#1a120c', 'stroke-width': 1.1,
+    }));
+    const jars = table.jars || Math.max(4, Math.round(table.w * 2));
+    for (let i = 0; i < jars; i++) {
+      const jx = x + 6 + i * ((w - 12) / Math.max(1, jars - 1));
+      const jy = y + h / 2;
+      const hue = i % 3 === 0 ? '#6a8a58' : i % 3 === 1 ? '#8a6a48' : '#4a6a78';
+      group.appendChild(svgEl('rect', {
+        x: jx - 2.4, y: jy - 5, width: 4.8, height: 8, rx: 1, fill: hue, stroke: '#d8e4ee', 'stroke-width': 0.5, opacity: 0.85,
+      }));
+      group.appendChild(svgEl('rect', {
+        x: jx - 1.6, y: jy - 6.4, width: 3.2, height: 1.6, fill: '#c9a15b',
+      }));
+    }
+  }
+
+  function drawSmokestack(group, stack, paints) {
+    const cx = gx(stack.cx);
+    const cy = gy(stack.cy);
+    const r = (stack.r || 0.5) * SQ;
+    group.appendChild(svgEl('circle', {
+      cx, cy, r: r + 4, fill: '#3a342c', stroke: '#1a1612', 'stroke-width': 1.4, filter: paints.wallShadow,
+    }));
+    group.appendChild(svgEl('circle', {
+      cx, cy, r, fill: '#1a1410', stroke: '#6d6254', 'stroke-width': 1.2,
+    }));
+    group.appendChild(svgEl('circle', { cx, cy, r: r * 0.45, fill: '#0a090c' }));
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      group.appendChild(svgEl('line', {
+        x1: cx + Math.cos(a) * (r * 0.2), y1: cy + Math.sin(a) * (r * 0.2),
+        x2: cx + Math.cos(a) * (r + 5), y2: cy + Math.sin(a) * (r + 5),
+        stroke: '#8a8478', 'stroke-width': 1.3,
+      }));
+    }
+    group.appendChild(svgEl('ellipse', {
+      cx: cx + 4, cy: cy - r - 8, rx: 10, ry: 6, fill: paints.smoke, opacity: 0.8,
+    }));
+    group.appendChild(svgEl('ellipse', {
+      cx: cx - 3, cy: cy - r - 14, rx: 8, ry: 5, fill: paints.smoke, opacity: 0.55,
+    }));
+  }
+
+  function drawRoofRidge(group, ridge) {
+    const x1 = gx(ridge.x1);
+    const y1 = gy(ridge.y1);
+    const x2 = gx(ridge.x2);
+    const y2 = gy(ridge.y2);
+    group.appendChild(svgEl('line', {
+      x1, y1, x2, y2, stroke: '#8a94a0', 'stroke-width': 2.4, opacity: 0.85,
+    }));
+    group.appendChild(svgEl('line', {
+      x1, y1: y1 + 2, x2, y2: y2 + 2, stroke: '#1a2028', 'stroke-width': 1.1, opacity: 0.55,
+    }));
+  }
+
+  function drawMissingTile(group, tile) {
+    group.appendChild(svgEl('rect', {
+      x: gx(tile.x), y: gy(tile.y), width: (tile.w || 0.45) * SQ, height: (tile.h || 0.35) * SQ,
+      fill: '#0c1018', stroke: '#3a4450', 'stroke-width': 0.7, opacity: 0.9,
+    }));
+  }
+
+  function drawStoneBridge(group, bridge, paints) {
+    const x = gx(bridge.x);
+    const y = gy(bridge.y);
+    const w = bridge.w * SQ;
+    const h = bridge.h * SQ;
+    group.appendChild(svgEl('rect', {
+      x, y, width: w, height: h, fill: paints.masonry, stroke: '#1a1612', 'stroke-width': 1.6, filter: paints.wallShadow,
+    }));
+    const alongY = h >= w;
+    const stubs = bridge.stubs || 6;
+    for (let i = 0; i < stubs; i++) {
+      const t = (i + 0.5) / stubs;
+      if (alongY) {
+        group.appendChild(svgEl('rect', { x: x - 2, y: y + t * h - 2, width: 4, height: 4, fill: '#6a3a28', stroke: '#3a2018' }));
+        group.appendChild(svgEl('rect', { x: x + w - 2, y: y + t * h - 2, width: 4, height: 4, fill: '#6a3a28', stroke: '#3a2018' }));
+      } else {
+        group.appendChild(svgEl('rect', { x: x + t * w - 2, y: y - 2, width: 4, height: 4, fill: '#6a3a28', stroke: '#3a2018' }));
+        group.appendChild(svgEl('rect', { x: x + t * w - 2, y: y + h - 2, width: 4, height: 4, fill: '#6a3a28', stroke: '#3a2018' }));
+      }
+    }
+  }
+
+  function drawShaftRing(group, shaft, paints) {
+    const cx = gx(shaft.cx);
+    const cy = gy(shaft.cy);
+    const rOuter = shaft.rOuter * SQ;
+    const rInner = shaft.rInner * SQ;
+    group.appendChild(svgEl('circle', {
+      cx, cy, r: rOuter, fill: floorFill(paints, shaft.floor || 'flagstone'),
+      stroke: '#1a1612', 'stroke-width': 1.6,
+    }));
+    group.appendChild(svgEl('circle', {
+      cx, cy, r: rInner, fill: '#050406', stroke: '#3a3344', 'stroke-width': 1.4,
+    }));
+    group.appendChild(svgEl('circle', {
+      cx, cy, r: rInner * 0.62, fill: '#020104', stroke: '#1c1822', 'stroke-width': 0.8,
+    }));
+    group.appendChild(svgEl('circle', {
+      cx, cy, r: rOuter, fill: 'none', stroke: '#6d6254', 'stroke-width': 0.8, opacity: 0.6,
+    }));
+  }
+
+  function drawCatEyes(group, eyes) {
+    const cx = gx(eyes.x);
+    const cy = gy(eyes.y);
+    [[-3.2, 0], [3.2, 0]].forEach(([dx, dy], i) => {
+      const eye = svgEl('ellipse', {
+        cx: cx + dx, cy: cy + dy, rx: 2.1, ry: 1.3, fill: '#7dff6a', stroke: '#1a3a14', 'stroke-width': 0.4,
+      });
+      eye.appendChild(svgEl('animate', {
+        attributeName: 'opacity', values: i ? '0.45;1;0.5;1;0.45' : '0.5;1;0.55;1;0.5',
+        dur: (1.6 + i * 0.3) + 's', repeatCount: 'indefinite',
+      }));
+      group.appendChild(eye);
+      group.appendChild(svgEl('ellipse', {
+        cx: cx + dx, cy: cy + dy, rx: 0.6, ry: 1.1, fill: '#0a1408',
+      }));
+    });
+  }
+
+  function drawBootPrints(group, prints) {
+    const pts = prints.points || [];
+    pts.forEach((pt, i) => {
+      const x = gx(pt.x);
+      const y = gy(pt.y);
+      group.appendChild(svgEl('ellipse', {
+        cx: x, cy: y, rx: 2.4, ry: 3.6, fill: '#3a3428', opacity: 0.55,
+        transform: 'rotate(' + (prints.rot || (i % 2 ? 12 : -10)) + ' ' + x + ' ' + y + ')',
+      }));
+    });
+  }
+
+  function drawDragTrail(group, trail) {
+    group.appendChild(svgEl('path', {
+      d: 'M' + gx(trail.x1) + ',' + gy(trail.y1) + ' Q' + gx(trail.cx || ((trail.x1 + trail.x2) / 2)) + ','
+        + gy(trail.cy || ((trail.y1 + trail.y2) / 2)) + ' ' + gx(trail.x2) + ',' + gy(trail.y2),
+      fill: 'none', stroke: '#4a4034', 'stroke-width': 3.2, opacity: 0.45, 'stroke-linecap': 'round',
+    }));
+  }
+
+  function drawCeilingBeam(group, beam, paints) {
+    group.appendChild(svgEl('rect', {
+      x: gx(beam.x), y: gy(beam.y), width: beam.w * SQ, height: (beam.h || 0.18) * SQ,
+      fill: paints.oak, stroke: '#1a120c', 'stroke-width': 0.8, opacity: 0.88,
+    }));
+  }
+
+  function drawManacle(group, manacle) {
+    const x = gx(manacle.x);
+    const y = gy(manacle.y);
+    group.appendChild(svgEl('circle', {
+      cx: x, cy: y, r: 3.4, fill: 'none', stroke: '#8a8478', 'stroke-width': 1.3,
+    }));
+    group.appendChild(svgEl('circle', {
+      cx: x + 5, cy: y + 4, r: 3.4, fill: 'none', stroke: '#6a6458', 'stroke-width': 1.2,
+    }));
+    group.appendChild(svgEl('line', {
+      x1: x + 2, y1: y + 2, x2: x + 4, y2: y + 3, stroke: '#8a8478', 'stroke-width': 1,
+    }));
+  }
+
+  function drawRestraintBed(group, bed, paints) {
+    const x = gx(bed.x);
+    const y = gy(bed.y);
+    const w = (bed.w || 1.3) * SQ;
+    const h = (bed.h || 2.1) * SQ;
+    group.appendChild(svgEl('rect', {
+      x, y, width: w, height: h, fill: paints.wood, stroke: '#1a120c', 'stroke-width': 1.1,
+    }));
+    group.appendChild(svgEl('rect', {
+      x: x + 3, y: y + 5, width: w - 6, height: h - 10, fill: '#4a3a30', opacity: 0.85,
+    }));
+    [[x + 4, y + 6], [x + w - 4, y + 6], [x + 4, y + h - 6], [x + w - 4, y + h - 6]].forEach(([cx, cy]) => {
+      group.appendChild(svgEl('rect', {
+        x: cx - 3, y: cy - 1.4, width: 6, height: 2.8, fill: '#3a2416', stroke: '#8a6230', 'stroke-width': 0.6,
+      }));
+    });
+  }
+
+  function drawWindStreak(group, wind) {
+    const n = wind.n || 7;
+    for (let i = 0; i < n; i++) {
+      const x = gx(wind.x) + ((i * 11) % 28) - 8;
+      const y = gy(wind.y) + i * 7;
+      group.appendChild(svgEl('path', {
+        d: 'M' + x + ',' + y + ' q 10 -3 22 1',
+        fill: 'none', stroke: '#9eb0c4', 'stroke-width': 0.8, opacity: 0.35,
+      }));
+    }
+  }
+
+  function drawCloak(group, cloak) {
+    const x = gx(cloak.x);
+    const y = gy(cloak.y);
+    group.appendChild(svgEl('path', {
+      d: 'M' + x + ',' + y + ' q 6 2 8 10 q -2 8 -8 10 q -6 -2 -8 -10 q 2 -8 8 -10',
+      fill: '#1a1418', stroke: '#0c0a0c', 'stroke-width': 0.7,
+    }));
+  }
+
+  function drawSpellbook(group, book) {
+    const x = gx(book.x);
+    const y = gy(book.y);
+    group.appendChild(svgEl('rect', {
+      x, y, width: 12, height: 9, fill: '#3a2416', stroke: '#c9a15b', 'stroke-width': 0.7,
+    }));
+    group.appendChild(svgEl('path', {
+      d: 'M' + (x + 6) + ',' + y + ' V' + (y + 9), stroke: '#c9a15b', 'stroke-width': 0.6,
+    }));
+  }
+
+  function drawSecretTrapdoor(group, door) {
+    const x = gx(door.x);
+    const y = gy(door.y);
+    const w = (door.w || 0.8) * SQ;
+    const h = (door.h || 0.8) * SQ;
+    group.appendChild(svgEl('rect', {
+      x, y, width: w, height: h, fill: '#3a1518', stroke: '#c43b4a',
+      'stroke-width': 1.2, 'stroke-dasharray': '3 2', opacity: 0.92,
+    }));
+    group.appendChild(svgEl('path', {
+      d: 'M' + (x + 3) + ',' + (y + 3) + ' L' + (x + w - 3) + ',' + (y + h - 3),
+      stroke: '#f0c9b0', 'stroke-width': 0.8,
+    }));
+  }
+
+  function drawStormFace(group, face) {
+    const cx = gx(face.x);
+    const cy = gy(face.y);
+    group.appendChild(svgEl('ellipse', {
+      cx, cy, rx: 16, ry: 12, fill: '#2a3040', opacity: 0.55, stroke: '#8aa0b8', 'stroke-width': 0.8,
+    }));
+    group.appendChild(svgEl('ellipse', { cx: cx - 5, cy: cy - 2, rx: 2.2, ry: 1.4, fill: '#c43b4a', opacity: 0.8 }));
+    group.appendChild(svgEl('ellipse', { cx: cx + 5, cy: cy - 2, rx: 2.2, ry: 1.4, fill: '#c43b4a', opacity: 0.8 }));
+    group.appendChild(svgEl('path', {
+      d: 'M' + (cx - 6) + ',' + (cy + 5) + ' Q' + cx + ',' + (cy + 8) + ' ' + (cx + 6) + ',' + (cy + 5),
+      fill: 'none', stroke: '#8aa0b8', 'stroke-width': 0.8,
+    }));
+  }
+
   function render(spec, options) {
     const opts = options || {};
     const layer = opts.layer === 'player' ? 'player' : 'dm';
@@ -2186,9 +2569,17 @@
     (spec.drops || []).forEach((d) => drawDropEdge(terrain, d, paints));
     (spec.panels || []).forEach((p) => drawPaneling(terrain, p, paints));
     (spec.daises || []).forEach((d) => drawDais(terrain, d, paints));
+    (spec.shaftRings || []).forEach((s) => drawShaftRing(terrain, s, paints));
+    (spec.roofRidges || []).forEach((r) => drawRoofRidge(terrain, r));
+    (spec.missingTiles || []).forEach((t) => drawMissingTile(terrain, t));
+    (spec.bootPrints || []).forEach((p) => drawBootPrints(terrain, p));
+    (spec.dragTrails || []).forEach((t) => drawDragTrail(terrain, t));
 
     (spec.walls || []).forEach((wall) => drawWall(structures, wall, paints));
+    (spec.curvedWalls || []).forEach((w) => drawCurvedWall(structures, w, paints));
     (spec.rings || []).forEach((r) => drawRing(structures, r, paints));
+    (spec.circularBattlements || []).forEach((b) => drawCircularBattlement(structures, b, paints));
+    (spec.stoneBridges || []).forEach((b) => drawStoneBridge(structures, b, paints));
     (spec.octagonWalls || []).forEach((w) => drawOctagonWall(structures, w, paints));
     (spec.parapets || []).forEach((p) => drawParapet(structures, p, paints));
     (spec.battlements || []).forEach((b) => drawBattlement(structures, b, paints));
@@ -2269,6 +2660,17 @@
     (spec.coinScatters || []).forEach((c) => drawCoinScatter(props, c));
     (spec.pokers || []).forEach((p) => drawPoker(props, p));
     (spec.shutterWindows || []).forEach((w) => drawShutterWindow(props, w));
+    (spec.ceilingBeams || []).forEach((b) => drawCeilingBeam(props, b, paints));
+    (spec.cauldrons || []).forEach((c) => drawCauldron(props, c, paints));
+    (spec.stools || []).forEach((s) => drawStool(props, s));
+    (spec.shreddedCouches || []).forEach((c) => drawShreddedCouch(props, c));
+    (spec.jarTables || []).forEach((t) => drawJarTable(props, t, paints));
+    (spec.smokestacks || []).forEach((s) => drawSmokestack(props, s, paints));
+    (spec.catEyes || []).forEach((e) => drawCatEyes(props, e));
+    (spec.manacles || []).forEach((m) => drawManacle(props, m));
+    (spec.restraintBeds || []).forEach((b) => drawRestraintBed(props, b, paints));
+    (spec.cloaks || []).forEach((c) => drawCloak(props, c));
+    (spec.spellbooks || []).forEach((b) => drawSpellbook(props, b));
 
     const atmosphere = svgEl('g', { class: 'bm-atmosphere' });
     svg.appendChild(atmosphere);
@@ -2280,6 +2682,7 @@
     (spec.mists || []).forEach((m) => drawMist(atmosphere, m, paints));
     (spec.starDomes || []).forEach((d) => drawStarDome(atmosphere, d, paints));
     (spec.smokeHazes || []).forEach((h) => drawSmokeHaze(atmosphere, h, paints));
+    (spec.windStreaks || []).forEach((w) => drawWindStreak(atmosphere, w));
     if (spec.lightning) drawLightningTint(atmosphere, spec);
     if (spec.rain) {
       atmosphere.appendChild(svgEl('rect', {
@@ -2307,6 +2710,8 @@
     });
     if (layer === 'dm') {
       (spec.secretDoors || []).forEach((door) => drawSecretDoor(dm, door));
+      (spec.secretTrapdoors || []).forEach((door) => drawSecretTrapdoor(dm, door));
+      (spec.stormFaces || []).forEach((f) => drawStormFace(dm, f));
       (spec.dmPulleys || []).forEach((p) => drawPulley(dm, p));
       (spec.dmArrows || []).forEach((a) => drawDmArrow(dm, a));
       (spec.dmFigures || []).forEach((f) => drawDmFigure(dm, f));

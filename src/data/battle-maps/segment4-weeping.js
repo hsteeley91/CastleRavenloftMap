@@ -112,7 +112,7 @@
         { x: 9.35, y: 3.9, text: '→ K35' },
       ],
       dmBadges: [
-        { x: 2.15, y: 2.15, text: 'Groom Figurine (DC 10 Percep)', wrap: 16 },
+        { x: 1.7, y: 1.7, text: 'Groom Figurine (DC 10 Percep)', wrap: 16 },
         { x: 7.85, y: 6.15, text: 'Doss Lute' },
         { x: 1.55, y: 7.45, text: 'Harp DC 15 Perf → Pidlwick Ghost', wrap: 16 },
       ],
@@ -176,7 +176,7 @@
         { x: 2.05, y: 6.55, text: '→ K36' },
       ],
       dmBadges: [
-        { x: 7.7, y: 5.15, text: 'Secret Door in Fireplace → K38 (lift poker · 1d10 fire)', wrap: 24 },
+        { x: 8.15, y: 5.55, text: 'Secret Door in Fireplace → K38 (lift poker · 1d10 fire)', wrap: 24 },
         { x: 1.85, y: 7.45, text: 'Tarokka / Strahd spot' },
         { x: 8.15, y: 7.45, text: 'K78 Teleport arrival' },
         { x: 3.15, y: 1.55, text: 'Books 80k gp' },

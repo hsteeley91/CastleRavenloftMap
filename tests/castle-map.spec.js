@@ -1093,4 +1093,142 @@ test.describe('Castle Ravenloft Map', () => {
       await context.close();
     }
   });
+
+  test('segment 5 battle maps render, toggle layers, and sync player-safe view', async ({ browser }) => {
+    test.setTimeout(420000);
+    const viewports = [
+      { name: 'desktop', width: 1366, height: 640 },
+      { name: 'ipad', width: 1024, height: 768 },
+    ];
+    const spireRooms = ['K47', 'K48', 'K49', 'K50', 'K51', 'K52', 'K53', 'K54', 'K55', 'K56', 'K57', 'K58'];
+    const peakRooms = ['K59', 'K60', 'K60a'];
+    const rooms = spireRooms.concat(peakRooms);
+    const showcase = new Set(['K49', 'K56', 'K57', 'K59']);
+    fs.mkdirSync(ARTIFACTS, { recursive: true });
+
+    for (const viewport of viewports) {
+      const context = await browser.newContext({ viewport, acceptDownloads: true });
+      const dm = await context.newPage();
+      const dmErrors = watchConsole(dm);
+      await dm.setViewportSize({ width: viewport.width, height: viewport.height });
+      await clearState(dm);
+      await dm.reload();
+      await dm.getByTestId('floor-spires').click();
+
+      await expect(dm.getByTestId('battle-map-badge-K49')).toBeVisible();
+      await dm.getByTestId('room-K49').hover();
+      await expect(dm.getByTestId('map-tooltip')).toContainText('Battle Map');
+      if (viewport.name === 'desktop') {
+        await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_spires_floor_badges_desktop.png') });
+      }
+
+      for (const roomId of rooms) {
+        if (peakRooms.includes(roomId)) {
+          await dm.getByTestId('floor-peak').click();
+        }
+        await dm.getByTestId('room-' + roomId).click({ force: true });
+        await expect(dm.getByTestId('battle-map-card')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview-svg')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview-svg')).toHaveAttribute('data-room-id', roomId);
+        await expect(dm.getByTestId('battle-map-preview').getByTestId('battle-grid')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview').getByTestId('battle-compass')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview').getByTestId('battle-scale')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview-svg')).toHaveAttribute('data-cols', /.+/);
+        if (showcase.has(roomId)) {
+          await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_' + roomId.toLowerCase() + '_drawer_' + viewport.name + '.png') });
+        }
+
+        await dm.getByTestId('btn-open-battle-map').click();
+        const modal = dm.getByTestId('battle-map-modal');
+        const viewerSvg = modal.getByTestId('battle-map-svg');
+        await expect(modal).toBeVisible();
+        await expect(viewerSvg).toBeVisible();
+        await expect(viewerSvg).toHaveAttribute('data-layer', 'dm');
+        await expect(viewerSvg.getByTestId('battle-dm-layer')).toBeVisible();
+        await expect(viewerSvg.getByTestId('battle-grid')).toBeVisible();
+        await expect(viewerSvg.getByTestId('battle-compass')).toBeVisible();
+        await expect(viewerSvg.getByTestId('battle-scale')).toBeVisible();
+        await expect(viewerSvg).toContainText('25 ft');
+        await expect(viewerSvg).toContainText('1 sq = 5 ft');
+
+        if (roomId === 'K49') {
+          await expect(viewerSvg).toContainText('Escher');
+          await expect(viewerSvg).toContainText('→ K47');
+        }
+        if (roomId === 'K56') {
+          await expect(viewerSvg).toContainText('Barovian');
+          await expect(viewerSvg).toContainText('→ K57');
+        }
+        if (roomId === 'K57') {
+          await expect(viewerSvg).toContainText('190 ft above courtyard');
+          await expect(viewerSvg).toContainText('→ K58');
+        }
+        if (roomId === 'K59') {
+          await expect(viewerSvg).toContainText('Pidlwick II');
+          await expect(viewerSvg).toContainText('↓ K84');
+        }
+
+        if (showcase.has(roomId)) {
+          await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_' + roomId.toLowerCase() + '_svg.png') });
+          await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_' + roomId.toLowerCase() + '_viewer_dm_' + viewport.name + '.png') });
+        }
+
+        await dm.getByTestId('btn-battle-layer-player').click();
+        await expect(viewerSvg).toHaveAttribute('data-layer', 'player');
+        await expect(viewerSvg.getByTestId('battle-dm-layer')).toBeHidden();
+        await expect(viewerSvg).not.toContainText('Escher');
+        await expect(viewerSvg).not.toContainText('Barovian');
+        await expect(viewerSvg).not.toContainText('Pidlwick II');
+        await expect(viewerSvg).not.toContainText('Rug of Smothering');
+        await expect(viewerSvg).not.toContainText('→ K47');
+        await expect(viewerSvg).not.toContainText('→ K58');
+        if (showcase.has(roomId)) {
+          await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_' + roomId.toLowerCase() + '_viewer_player_' + viewport.name + '.png') });
+        }
+
+        await dm.getByTestId('btn-battle-grid').click();
+        await expect(viewerSvg).toHaveAttribute('data-grid', 'off');
+        await dm.getByTestId('btn-battle-grid').click();
+        await expect(viewerSvg).toHaveAttribute('data-grid', 'on');
+
+        if (roomId === 'K56') {
+          const downloadPromise = dm.waitForEvent('download');
+          await dm.getByTestId('btn-download-battle-svg').click();
+          const download = await downloadPromise;
+          expect(download.suggestedFilename().toLowerCase()).toContain('k56');
+        }
+
+        await dm.getByTestId('btn-battle-layer-dm').click();
+        await dm.getByTestId('btn-close-battle-map').click();
+        await expect(dm.getByTestId('battle-map-modal')).toBeHidden();
+        await dm.locator('#drawerClose').click();
+      }
+
+      const player = await context.newPage();
+      const playerErrors = watchConsole(player);
+      await player.setViewportSize({ width: viewport.width, height: viewport.height });
+      await player.goto('/?mode=player');
+      await expect(player.getByTestId('castle-map')).toBeVisible();
+
+      await dm.getByTestId('floor-spires').click();
+      await dm.getByTestId('room-K56').click({ force: true });
+      await expect(dm.getByTestId('battle-map-card')).toBeVisible();
+      await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_spires_floor_drawer_' + viewport.name + '.png') });
+      await dm.getByTestId('btn-open-battle-map').click();
+      await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_spires_floor_viewer_' + viewport.name + '.png') });
+      await dm.getByTestId('btn-show-battle-map').click();
+      await expect(player.getByTestId('player-battle-map-modal')).toBeVisible();
+      await expect(player.getByTestId('player-battle-map-svg')).toBeVisible();
+      await expect(player.getByTestId('player-battle-map-svg')).toHaveAttribute('data-layer', 'player');
+      await expect(player.getByTestId('player-battle-map-host')).not.toContainText('Barovian');
+      await expect(player.getByTestId('player-battle-map-host')).not.toContainText('Gorah');
+      await expect(player.getByTestId('player-battle-map-host')).not.toContainText('→ K55');
+      await expect(player.getByTestId('player-battle-map-host')).not.toContainText('→ K57');
+      await player.screenshot({ path: path.join(ARTIFACTS, 'battle_map_k56_player_sync_' + viewport.name + '.png') });
+
+      expect(dmErrors, dmErrors.join('\n')).toEqual([]);
+      expect(playerErrors, playerErrors.join('\n')).toEqual([]);
+      await context.close();
+    }
+  });
 });
