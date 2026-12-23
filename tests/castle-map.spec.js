@@ -1370,4 +1370,125 @@ test.describe('Castle Ravenloft Map', () => {
       await context.close();
     }
   });
+
+  test('room connectors render, stay spoiler-safe, and sync discovery', async ({ browser }) => {
+    test.setTimeout(180000);
+    const viewports = [
+      { name: 'desktop', width: 1366, height: 640 },
+      { name: 'ipad', width: 1024, height: 768 },
+      { name: 'mobile', width: 390, height: 844 },
+    ];
+    fs.mkdirSync(ARTIFACTS, { recursive: true });
+    const floors = ['courtyard', 'main', 'court', 'weeping', 'spires', 'peak', 'larders', 'dungeons', 'catacombs'];
+
+    for (const viewport of viewports) {
+      const context = await browser.newContext({ viewport });
+      const dm = await context.newPage();
+      const dmErrors = watchConsole(dm);
+      await clearState(dm);
+      await dm.reload();
+      await expect(dm.getByTestId('castle-map')).toBeVisible();
+      await expect(dm.getByTestId('legend-normal')).toBeVisible();
+      await expect(dm.getByTestId('legend-secret')).toBeVisible();
+
+      for (const floor of floors) {
+        await dm.getByTestId('floor-' + floor).click();
+        await expect(dm.getByTestId('floor-' + floor)).toHaveClass(/active/);
+        await expect(dm.getByTestId('castle-map')).toBeVisible();
+        await expect.poll(async () => dm.evaluate((floorId) => {
+          const graph = window.CASTLE_CONNECTORS.forFloor(floorId);
+          const drawn = document.querySelectorAll('#castleMap [data-connector-id]').length;
+          return drawn >= graph.length;
+        }, floor)).toBeTruthy();
+        const counts = await dm.evaluate((floorId) => {
+          const graph = window.CASTLE_CONNECTORS.forFloor(floorId);
+          const drawn = document.querySelectorAll('#castleMap [data-connector-id]').length;
+          const secret = document.querySelectorAll('#castleMap [data-connector-kind="secret"]').length;
+          return { expected: graph.length, drawn, secret, graphSecret: graph.filter((c) => c.kind === 'secret').length };
+        }, floor);
+        expect(counts.drawn, floor + ' connectors drawn').toBeGreaterThanOrEqual(counts.expected);
+        expect(counts.secret).toBe(counts.graphSecret);
+      }
+
+      await dm.getByTestId('floor-weeping').click();
+      await expect(dm.getByTestId('floor-weeping')).toHaveClass(/active/);
+      await expect(dm.getByTestId('connector-conn-K37-K38-secret')).toBeVisible();
+      await expect(dm.getByTestId('connector-conn-K36-K37')).toBeVisible();
+      await dm.getByRole('button', { name: 'Reset view' }).click();
+      await dm.screenshot({ path: path.join(ARTIFACTS, 'dm_connectors_weeping_' + viewport.name + '.png') });
+
+      await dm.getByTestId('floor-main').click();
+      await expect(dm.getByTestId('floor-main')).toHaveClass(/active/);
+      await expect(dm.getByTestId('connector-conn-K10-K11-secret')).toBeVisible();
+      await dm.screenshot({ path: path.join(ARTIFACTS, 'dm_connectors_main_' + viewport.name + '.png') });
+
+      const player = await context.newPage();
+      const playerErrors = watchConsole(player);
+      await player.setViewportSize(viewport);
+      await player.goto('/?mode=player');
+      await expect(player.getByTestId('castle-map')).toBeVisible();
+      await player.getByTestId('floor-weeping').click();
+      await expect(player.locator('#castleMap [data-connector-id]')).toHaveCount(0);
+      await expect(player.getByTestId('connector-conn-K37-K38-secret')).toHaveCount(0);
+      await expect(player.getByTestId('legend-secret')).toHaveCount(0);
+
+      await dm.getByTestId('floor-weeping').click();
+      await expect(dm.getByTestId('floor-weeping')).toHaveClass(/active/);
+      await dm.getByTestId('room-K37').click();
+      await dm.locator('#drawerClose').click();
+      await dm.getByTestId('room-K38').click();
+      await dm.locator('#drawerClose').click();
+      await expect(player.getByTestId('room-K37')).toHaveAttribute('data-status', /explored|current/);
+      await expect(player.getByTestId('room-K38')).toHaveAttribute('data-status', /explored|current/);
+      await expect(player.getByTestId('connector-conn-K37-K38-secret')).toHaveCount(0);
+      await expect(player.locator('#castleMap [data-connector-kind="secret"]')).toHaveCount(0);
+      await player.getByRole('button', { name: 'Reset view' }).click();
+      await player.screenshot({ path: path.join(ARTIFACTS, 'player_secret_hidden_' + viewport.name + '.png') });
+
+      await dm.getByTestId('connector-handle-conn-K37-K38-secret').click({ force: true });
+      await expect(dm.getByTestId('connector-conn-K37-K38-secret')).toHaveAttribute('data-discovered', '1');
+      await expect(player.getByTestId('connector-conn-K37-K38-secret')).toBeVisible();
+      await expect(player.getByTestId('connector-conn-K37-K38-secret')).toHaveAttribute('data-connector-kind', 'secret');
+      await expect(player.getByTestId('legend-secret')).toBeVisible();
+      await player.screenshot({ path: path.join(ARTIFACTS, 'player_secret_discovered_' + viewport.name + '.png') });
+
+      await dm.reload();
+      await dm.getByTestId('floor-weeping').click();
+      await expect(dm.getByTestId('floor-weeping')).toHaveClass(/active/);
+      await expect(dm.getByTestId('connector-conn-K37-K38-secret')).toHaveAttribute('data-discovered', '1');
+
+      await dm.getByTestId('room-K37').click({ force: true });
+      await expect(dm.getByTestId('connection-conn-K37-K38-secret')).toBeVisible();
+      await dm.getByTestId('toggle-connector-conn-K37-K38-secret').click({ force: true });
+      await expect(player.getByTestId('connector-conn-K37-K38-secret')).toHaveCount(0);
+      await dm.getByTestId('toggle-connector-conn-K36-K37').click({ force: true });
+      await dm.locator('#drawerClose').click();
+      await dm.getByTestId('room-K36').click({ force: true });
+      await expect(player.getByTestId('connector-conn-K36-K37')).toBeVisible();
+      await dm.locator('#drawerClose').click({ force: true });
+
+      await dm.getByTestId('btn-save').click({ force: true });
+      const code = await dm.evaluate(() => {
+        const field = document.getElementById('saveCode');
+        return field && field.value;
+      });
+      expect(String(code || '').startsWith('RAVENMAP1:')).toBeTruthy();
+      dm.once('dialog', (dialog) => dialog.accept());
+      await dm.getByTestId('btn-reset').click({ force: true });
+      await dm.getByTestId('floor-weeping').click();
+      await expect(dm.getByTestId('floor-weeping')).toHaveClass(/active/);
+      await expect(dm.getByTestId('connector-conn-K37-K38-secret')).toHaveAttribute('data-discovered', '0');
+      await dm.evaluate((saveCode) => {
+        document.getElementById('saveCode').value = saveCode;
+        document.getElementById('btnRestore').click();
+      }, code);
+      await dm.getByTestId('floor-weeping').click();
+      await expect(dm.getByTestId('floor-weeping')).toHaveClass(/active/);
+      await expect(dm.getByTestId('connector-conn-K36-K37')).toHaveAttribute('data-discovered', '1');
+
+      expect(dmErrors, dmErrors.join('\n')).toEqual([]);
+      expect(playerErrors, playerErrors.join('\n')).toEqual([]);
+      await context.close();
+    }
+  });
 });

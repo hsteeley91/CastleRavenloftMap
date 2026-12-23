@@ -49,7 +49,7 @@ body {
 
 .floor-nav { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
 .floor-nav button, .top-actions button, .drawer-actions button, .map-toolbar button,
-.dm-rail button, .modal-card button, .pills button, .toggle-list button, .pin-list button {
+.dm-rail button, .modal-card button, .pills button, .toggle-list button, .pin-list button, .connection-list button {
   font: inherit;
   color: var(--text);
   background: #2b221c;
@@ -93,6 +93,36 @@ body {
   padding: 8px 12px; color: var(--gold-bright); border-bottom: 1px solid var(--line);
 }
 .map-toolbar-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.connector-legend { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-right: 6px; }
+.legend-item { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 0.75rem; }
+.legend-swatch { width: 18px; height: 0; border-top: 3px solid #d4a24a; display: inline-block; }
+.legend-item.secret .legend-swatch { border-top: 3px dashed #d946ef; }
+.connector { cursor: pointer; }
+.connector-hit { stroke: transparent; stroke-width: 8; pointer-events: stroke; }
+.connector-handle { fill: transparent; stroke: transparent; pointer-events: all; }
+.connector-line { pointer-events: none; stroke-linecap: round; stroke-linejoin: round; }
+.connector.normal .connector-line { stroke: #c9a15b; stroke-width: 3; }
+.connector.normal.hidden-connector .connector-line { stroke: #8a7044; stroke-width: 2.4; stroke-dasharray: 7 5; opacity: 0.72; }
+.connector.normal.discovered .connector-line { stroke: #f0d59a; stroke-width: 3.4; }
+.connector.secret .connector-line { stroke: #d946ef; stroke-width: 3; stroke-dasharray: 8 5; }
+.connector.secret.hidden-connector .connector-line { stroke: #a21caf; stroke-width: 2.6; opacity: 0.78; }
+.connector.secret.discovered .connector-line { stroke: #e879f9; stroke-width: 3.5; stroke-dasharray: none; }
+.connector-node { pointer-events: none; }
+.connector.normal .connector-node { fill: #f0d59a; stroke: #6a4e22; stroke-width: 1; }
+.connector.normal.hidden-connector .connector-node { fill: #8a7044; }
+.connector.secret .connector-node { fill: #f5d0fe; stroke: #86198f; stroke-width: 1; }
+.connector-secret-badge { pointer-events: auto; }
+.connector-secret-badge-bg { fill: #4a044e; stroke: #f0abfc; stroke-width: 1.4; }
+.connector-secret-badge-text { fill: #fdf4ff; font-size: 10px; font-weight: 700; text-anchor: middle; }
+.connector-discovered-dot { fill: #fff1c2; stroke: #8a6a28; stroke-width: 1; pointer-events: none; }
+.player-mode .connector { cursor: help; }
+.connection-list { display: grid; gap: 6px; margin-bottom: 12px; }
+.connection-row { display: flex; gap: 6px; align-items: center; }
+.connection-pill { flex: 1; text-align: left; border-radius: 8px !important; }
+.connection-pill.normal { border-color: #c9a15b; color: #f0d59a; }
+.connection-pill.secret { border-color: #d946ef; color: #f5d0fe; }
+.connection-eye { min-width: 64px; }
+.connection-row.discovered .connection-eye { border-color: var(--gold); }
 .map-viewport {
   flex: 1; overflow: hidden; touch-action: none; cursor: grab; position: relative;
 }
