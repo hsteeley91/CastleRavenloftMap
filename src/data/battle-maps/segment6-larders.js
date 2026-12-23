@@ -108,7 +108,7 @@
       dmBadges: [
         { x: 2.15, y: 0.55, text: 'Cyrus Belview (mongrelfolk · K60 key + hag eye)', wrap: 18 },
         { x: 8.15, y: 7.4, text: 'Portcullis DC 20 Str' },
-        { x: 2.15, y: 7.4, text: 'Lures party into K61 trap', wrap: 16 },
+        { x: 1.25, y: 6.35, text: 'Lures party into K61 trap', wrap: 16 },
       ],
     },
 

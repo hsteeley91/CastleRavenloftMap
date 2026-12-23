@@ -73,6 +73,13 @@
       witch: key + '-witch',
       bone: key + '-bone',
       lichen: key + '-lichen',
+      water: key + '-water',
+      blackMarble: key + '-black-marble',
+      whiteMarble: key + '-white-marble',
+      dirt: key + '-dirt',
+      crypt: key + '-crypt',
+      coldFlame: key + '-cold-flame',
+      blueGlow: key + '-blue-glow',
     };
 
     addPattern(defs, ids.cobble, 14, (p) => {
@@ -292,6 +299,59 @@
       p.appendChild(svgEl('circle', { cx: 13, cy: 11, r: 1.4, fill: '#e0d060', opacity: 0.28 }));
     });
 
+    addPattern(defs, ids.water, 20, (p) => {
+      p.appendChild(svgEl('rect', { width: 20, height: 20, fill: '#0c1418' }));
+      p.appendChild(svgEl('path', { d: 'M0 5 Q5 2 10 5 T20 4', stroke: '#1a3038', fill: 'none', 'stroke-width': 1.1 }));
+      p.appendChild(svgEl('path', { d: 'M0 12 Q6 9 12 13 T20 11', stroke: '#163038', fill: 'none', 'stroke-width': 0.9 }));
+      p.appendChild(svgEl('ellipse', { cx: 6, cy: 8, rx: 2.4, ry: 0.7, fill: '#1c3a42', opacity: 0.45 }));
+      p.appendChild(svgEl('ellipse', { cx: 15, cy: 16, rx: 2.1, ry: 0.6, fill: '#142830', opacity: 0.4 }));
+    });
+
+    addPattern(defs, ids.blackMarble, 24, (p) => {
+      p.appendChild(svgEl('rect', { width: 24, height: 24, fill: '#16141a' }));
+      p.appendChild(svgEl('rect', { x: 0.5, y: 0.5, width: 11, height: 11, fill: '#1c1a22', stroke: '#3a3444', 'stroke-width': 0.6 }));
+      p.appendChild(svgEl('rect', { x: 12.5, y: 0.5, width: 11, height: 11, fill: '#121016', stroke: '#3a3444', 'stroke-width': 0.6 }));
+      p.appendChild(svgEl('rect', { x: 0.5, y: 12.5, width: 11, height: 11, fill: '#1a1820', stroke: '#3a3444', 'stroke-width': 0.6 }));
+      p.appendChild(svgEl('rect', { x: 12.5, y: 12.5, width: 11, height: 11, fill: '#201e28', stroke: '#3a3444', 'stroke-width': 0.6 }));
+      p.appendChild(svgEl('path', { d: 'M3 7 Q8 4 11 10 M14 16 Q18 13 22 18', stroke: '#8a8498', 'stroke-width': 0.4, fill: 'none', opacity: 0.35 }));
+    });
+
+    addPattern(defs, ids.whiteMarble, 24, (p) => {
+      p.appendChild(svgEl('rect', { width: 24, height: 24, fill: '#d8d4cc' }));
+      p.appendChild(svgEl('rect', { x: 0.5, y: 0.5, width: 11, height: 11, fill: '#ece8e0', stroke: '#b0aaa0', 'stroke-width': 0.6 }));
+      p.appendChild(svgEl('rect', { x: 12.5, y: 0.5, width: 11, height: 11, fill: '#cfcac0', stroke: '#b0aaa0', 'stroke-width': 0.6 }));
+      p.appendChild(svgEl('rect', { x: 0.5, y: 12.5, width: 11, height: 11, fill: '#d4cfc6', stroke: '#b0aaa0', 'stroke-width': 0.6 }));
+      p.appendChild(svgEl('rect', { x: 12.5, y: 12.5, width: 11, height: 11, fill: '#e4e0d8', stroke: '#b0aaa0', 'stroke-width': 0.6 }));
+      p.appendChild(svgEl('path', { d: 'M4 8 Q9 5 12 11 M15 15 Q19 13 22 17', stroke: '#c4beb4', 'stroke-width': 0.45, fill: 'none', opacity: 0.6 }));
+    });
+
+    addPattern(defs, ids.dirt, 16, (p) => {
+      p.appendChild(svgEl('rect', { width: 16, height: 16, fill: '#2a2016' }));
+      p.appendChild(svgEl('circle', { cx: 4, cy: 5, r: 1.2, fill: '#3a2c1c' }));
+      p.appendChild(svgEl('circle', { cx: 11, cy: 4, r: 0.9, fill: '#1e1810' }));
+      p.appendChild(svgEl('circle', { cx: 8, cy: 12, r: 1.4, fill: '#342818' }));
+      p.appendChild(svgEl('path', { d: 'M1 13 Q7 9 15 14', stroke: '#241c12', fill: 'none', 'stroke-width': 0.7 }));
+    });
+
+    addPattern(defs, ids.crypt, 18, (p) => {
+      p.appendChild(svgEl('rect', { width: 18, height: 18, fill: '#2c2824' }));
+      p.appendChild(svgEl('rect', { x: 0.6, y: 0.6, width: 16.8, height: 16.8, fill: '#3a342e', stroke: '#1a1612', 'stroke-width': 0.7 }));
+      p.appendChild(svgEl('rect', { x: 3, y: 3, width: 12, height: 12, fill: '#4a4338', stroke: '#2a241e', 'stroke-width': 0.6 }));
+      p.appendChild(svgEl('path', { d: 'M5 9 H13 M9 5 V13', stroke: '#6d6254', 'stroke-width': 0.5, opacity: 0.55 }));
+    });
+
+    const coldFlame = svgEl('radialGradient', { id: ids.coldFlame, cx: '50%', cy: '50%', r: '50%' });
+    coldFlame.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#f4fbff', 'stop-opacity': 0.95 }));
+    coldFlame.appendChild(svgEl('stop', { offset: '40%', 'stop-color': '#c8e4f4', 'stop-opacity': 0.45 }));
+    coldFlame.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#6a90b0', 'stop-opacity': 0 }));
+    defs.appendChild(coldFlame);
+
+    const blueGlow = svgEl('linearGradient', { id: ids.blueGlow, x1: '0', y1: '0', x2: '1', y2: '0' });
+    blueGlow.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#4aa0e8', 'stop-opacity': 0.08 }));
+    blueGlow.appendChild(svgEl('stop', { offset: '50%', 'stop-color': '#8ad4ff', 'stop-opacity': 0.55 }));
+    blueGlow.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#4aa0e8', 'stop-opacity': 0.08 }));
+    defs.appendChild(blueGlow);
+
     return {
       cobble: 'url(#' + ids.cobble + ')',
       flag: 'url(#' + ids.flag + ')',
@@ -328,6 +388,13 @@
       witch: 'url(#' + ids.witch + ')',
       bone: 'url(#' + ids.bone + ')',
       lichen: 'url(#' + ids.lichen + ')',
+      water: 'url(#' + ids.water + ')',
+      blackMarble: 'url(#' + ids.blackMarble + ')',
+      whiteMarble: 'url(#' + ids.whiteMarble + ')',
+      dirt: 'url(#' + ids.dirt + ')',
+      crypt: 'url(#' + ids.crypt + ')',
+      coldFlame: 'url(#' + ids.coldFlame + ')',
+      blueGlow: 'url(#' + ids.blueGlow + ')',
     };
   }
 
@@ -348,6 +415,11 @@
     if (kind === 'drop') return paints.drop;
     if (kind === 'slate' || kind === 'roof') return paints.slate;
     if (kind === 'bone') return paints.bone;
+    if (kind === 'water' || kind === 'brackish') return paints.water;
+    if (kind === 'blackmarble' || kind === 'black-marble') return paints.blackMarble;
+    if (kind === 'whitemarble' || kind === 'white-marble') return paints.whiteMarble;
+    if (kind === 'dirt') return paints.dirt;
+    if (kind === 'crypt') return paints.crypt;
     return paints.cobble;
   }
 
@@ -1757,9 +1829,9 @@
       const major10 = c % 2 === 0;
       group.appendChild(svgEl('line', {
         x1: gx(c), y1: gy(0), x2: gx(c), y2: gy(rows),
-        stroke: major25 ? '#d8c48a' : major10 ? '#8a7a58' : '#5a5044',
-        'stroke-width': major25 ? 1.35 : major10 ? 0.85 : 0.45,
-        opacity: major25 ? 0.72 : major10 ? 0.5 : 0.38,
+        stroke: major25 ? '#f7dfa8' : major10 ? '#ead9b7' : '#f5e6c8',
+        'stroke-width': major25 ? 1.7 : major10 ? 1.25 : 1.15,
+        opacity: major25 ? 0.72 : major10 ? 0.5 : 0.4,
       }));
     }
     for (let r = 0; r <= rows; r++) {
@@ -1767,9 +1839,9 @@
       const major10 = r % 2 === 0;
       group.appendChild(svgEl('line', {
         x1: gx(0), y1: gy(r), x2: gx(cols), y2: gy(r),
-        stroke: major25 ? '#d8c48a' : major10 ? '#8a7a58' : '#5a5044',
-        'stroke-width': major25 ? 1.35 : major10 ? 0.85 : 0.45,
-        opacity: major25 ? 0.72 : major10 ? 0.5 : 0.38,
+        stroke: major25 ? '#f7dfa8' : major10 ? '#ead9b7' : '#f5e6c8',
+        'stroke-width': major25 ? 1.7 : major10 ? 1.25 : 1.15,
+        opacity: major25 ? 0.72 : major10 ? 0.5 : 0.4,
       }));
     }
   }
@@ -2913,6 +2985,341 @@
     }));
   }
 
+  function drawFloodedWater(group, water, paints) {
+    const x = gx(water.x);
+    const y = gy(water.y);
+    const w = water.w * SQ;
+    const h = water.h * SQ;
+    group.appendChild(svgEl('rect', {
+      x, y, width: w, height: h, fill: paints.water,
+      opacity: water.opacity == null ? 0.88 : water.opacity,
+    }));
+    group.appendChild(svgEl('rect', {
+      x, y, width: w, height: h, fill: '#081018',
+      opacity: water.deep ? 0.42 : 0.28,
+    }));
+    const ripples = water.ripples == null ? 4 : water.ripples;
+    for (let i = 0; i < ripples; i++) {
+      const rx = x + w * (0.18 + (i % 3) * 0.28);
+      const ry = y + h * (0.22 + Math.floor(i / 3) * 0.32);
+      group.appendChild(svgEl('ellipse', {
+        cx: rx, cy: ry, rx: Math.min(18, w * 0.16), ry: 3.2,
+        fill: 'none', stroke: '#2a4a54', 'stroke-width': 0.8, opacity: 0.55,
+      }));
+    }
+  }
+
+  function drawSteppedDrop(group, drop) {
+    const x = gx(drop.x);
+    const y = gy(drop.y);
+    const w = (drop.w || 1.4) * SQ;
+    const h = (drop.h || 0.55) * SQ;
+    group.appendChild(svgEl('rect', {
+      x, y, width: w, height: h, fill: '#1a2428', stroke: '#4a6a72', 'stroke-width': 1,
+    }));
+    group.appendChild(svgEl('line', {
+      x1: x + 2, y1: y + h * 0.45, x2: x + w - 2, y2: y + h * 0.45,
+      stroke: '#6a8a92', 'stroke-width': 0.8, opacity: 0.7,
+    }));
+  }
+
+  function drawPrisonCell(group, cell, paints) {
+    const x = gx(cell.x);
+    const y = gy(cell.y);
+    const w = (cell.w || 2) * SQ;
+    const h = (cell.h || 2) * SQ;
+    group.appendChild(svgEl('rect', {
+      x, y, width: w, height: h, fill: paints.stone, stroke: '#1a1612', 'stroke-width': 1.2,
+    }));
+    const bars = cell.bars || 5;
+    const facing = cell.facing || 'south';
+    if (facing === 'south' || facing === 'north') {
+      const by = facing === 'south' ? y + h - 5 : y + 1;
+      group.appendChild(svgEl('rect', {
+        x: x + 2, y: by, width: w - 4, height: 4, fill: '#2a2e32', stroke: '#8a9098', 'stroke-width': 0.7,
+      }));
+      for (let i = 0; i < bars; i++) {
+        const bx = x + 4 + (i * (w - 8)) / Math.max(1, bars - 1);
+        group.appendChild(svgEl('line', {
+          x1: bx, y1: by, x2: bx, y2: by + 4, stroke: '#c8d0d8', 'stroke-width': 1.1,
+        }));
+      }
+    } else {
+      const bx = facing === 'east' ? x + w - 5 : x + 1;
+      group.appendChild(svgEl('rect', {
+        x: bx, y: y + 2, width: 4, height: h - 4, fill: '#2a2e32', stroke: '#8a9098', 'stroke-width': 0.7,
+      }));
+      for (let i = 0; i < bars; i++) {
+        const by = y + 4 + (i * (h - 8)) / Math.max(1, bars - 1);
+        group.appendChild(svgEl('line', {
+          x1: bx, y1: by, x2: bx + 4, y2: by, stroke: '#c8d0d8', 'stroke-width': 1.1,
+        }));
+      }
+    }
+    if (cell.label) {
+      const t = svgEl('text', {
+        x: x + w / 2, y: y + h / 2 + 3, fill: '#d8c8a0', 'font-size': 8,
+        'font-family': 'Palatino, Georgia, serif', 'text-anchor': 'middle', 'font-weight': 700,
+      });
+      t.textContent = cell.label;
+      group.appendChild(t);
+    }
+  }
+
+  function drawTortureRack(group, rack) {
+    const x = gx(rack.x);
+    const y = gy(rack.y);
+    const w = (rack.w || 1.6) * SQ;
+    const h = (rack.h || 0.7) * SQ;
+    group.appendChild(svgEl('rect', {
+      x, y, width: w, height: h, fill: '#3a2418', stroke: '#1a120c', 'stroke-width': 1.1, rx: 1,
+    }));
+    group.appendChild(svgEl('rect', {
+      x: x + 3, y: y + 3, width: w - 6, height: h - 6, fill: '#5a3a24', stroke: '#2a1b10', 'stroke-width': 0.6,
+    }));
+    group.appendChild(svgEl('circle', { cx: x + 4, cy: y + h / 2, r: 2.2, fill: '#8a8478', stroke: '#1a1612' }));
+    group.appendChild(svgEl('circle', { cx: x + w - 4, cy: y + h / 2, r: 2.2, fill: '#8a8478', stroke: '#1a1612' }));
+  }
+
+  function drawIronMaiden(group, maiden) {
+    const x = gx(maiden.x);
+    const y = gy(maiden.y);
+    const w = (maiden.w || 0.7) * SQ;
+    const h = (maiden.h || 1.15) * SQ;
+    group.appendChild(svgEl('rect', {
+      x, y, width: w, height: h, rx: 3, fill: '#3a3e44', stroke: '#c8d0d8', 'stroke-width': 1.1,
+    }));
+    group.appendChild(svgEl('path', {
+      d: 'M' + (x + w / 2) + ',' + (y + 3) + ' V' + (y + h - 3),
+      stroke: '#8a9098', 'stroke-width': 0.8,
+    }));
+    group.appendChild(svgEl('circle', { cx: x + w / 2, cy: y + 6, r: 2, fill: '#1a1c20' }));
+  }
+
+  function drawStocks(group, stocks) {
+    const x = gx(stocks.x);
+    const y = gy(stocks.y);
+    const w = (stocks.w || 1.3) * SQ;
+    const h = (stocks.h || 0.55) * SQ;
+    group.appendChild(svgEl('rect', {
+      x, y, width: w, height: h, fill: '#4a3220', stroke: '#1a120c', 'stroke-width': 1,
+    }));
+    group.appendChild(svgEl('circle', { cx: x + w * 0.28, cy: y + h / 2, r: 3.2, fill: '#1a120c' }));
+    group.appendChild(svgEl('circle', { cx: x + w * 0.72, cy: y + h / 2, r: 3.2, fill: '#1a120c' }));
+  }
+
+  function drawCrystalBrazier(group, brazier, paints) {
+    const cx = gx(brazier.x);
+    const cy = gy(brazier.y);
+    const r = (brazier.r || 1.15) * SQ;
+    group.appendChild(svgEl('circle', {
+      cx, cy, r: r * 1.55, fill: paints.coldFlame, opacity: 0.95,
+    }));
+    group.appendChild(svgEl('circle', {
+      cx, cy, r, fill: '#2a2e34', stroke: '#c8d0d8', 'stroke-width': 1.6,
+    }));
+    group.appendChild(svgEl('circle', {
+      cx, cy, r: r * 0.62, fill: '#e8f4fc', stroke: '#f4fbff', 'stroke-width': 1.1,
+    }));
+    group.appendChild(svgEl('circle', {
+      cx, cy, r: r * 0.28, fill: '#ffffff', opacity: 0.9,
+    }));
+    const gems = [
+      { a: -Math.PI / 2, fill: '#c43b4a' },
+      { a: -Math.PI / 2 + (Math.PI * 2) / 7, fill: '#d4782a' },
+      { a: -Math.PI / 2 + (Math.PI * 4) / 7, fill: '#d4c04a' },
+      { a: -Math.PI / 2 + (Math.PI * 6) / 7, fill: '#3a9a58' },
+      { a: -Math.PI / 2 + (Math.PI * 8) / 7, fill: '#3a78c4' },
+      { a: -Math.PI / 2 + (Math.PI * 10) / 7, fill: '#4a3a9a' },
+      { a: -Math.PI / 2 + (Math.PI * 12) / 7, fill: '#8a3aaa' },
+    ];
+    gems.forEach((gem) => {
+      group.appendChild(svgEl('circle', {
+        cx: cx + Math.cos(gem.a) * (r + 5),
+        cy: cy + Math.sin(gem.a) * (r + 5),
+        r: 3.4, fill: gem.fill, stroke: '#f0e6d0', 'stroke-width': 0.7,
+      }));
+    });
+  }
+
+  function drawEquestrianGolem(group, golem) {
+    const cx = gx(golem.x);
+    const cy = gy(golem.y);
+    const facing = golem.facing || 'east';
+    const flip = facing === 'west' ? -1 : 1;
+    group.appendChild(svgEl('ellipse', {
+      cx, cy: cy + 2, rx: 14, ry: 8, fill: '#4a4e54', stroke: '#1a1c20', 'stroke-width': 1.2,
+    }));
+    group.appendChild(svgEl('ellipse', {
+      cx: cx + flip * 12, cy: cy - 1, rx: 6, ry: 4.5, fill: '#5a5e64', stroke: '#1a1c20', 'stroke-width': 1,
+    }));
+    group.appendChild(svgEl('rect', {
+      x: cx - 5, y: cy - 12, width: 10, height: 12, rx: 2, fill: '#3a3e44', stroke: '#c8d0d8', 'stroke-width': 0.9,
+    }));
+    group.appendChild(svgEl('circle', {
+      cx, cy: cy - 14, r: 3.4, fill: '#6a6e74', stroke: '#1a1c20', 'stroke-width': 0.8,
+    }));
+    group.appendChild(svgEl('rect', {
+      x: cx + flip * 6, y: cy - 16, width: 2, height: 14, fill: '#8a9098',
+    }));
+  }
+
+  function drawHourglass(group, glass) {
+    const cx = gx(glass.x);
+    const cy = gy(glass.y);
+    group.appendChild(svgEl('line', {
+      x1: cx, y1: cy - 16, x2: cx, y2: cy - 8, stroke: '#8a8478', 'stroke-width': 1.1,
+    }));
+    group.appendChild(svgEl('polygon', {
+      points: (cx - 6) + ',' + (cy - 8) + ' ' + (cx + 6) + ',' + (cy - 8) + ' ' + cx + ',' + cy,
+      fill: '#d8c8a0', stroke: '#8a7a58', 'stroke-width': 0.8,
+    }));
+    group.appendChild(svgEl('polygon', {
+      points: cx + ',' + cy + ' ' + (cx - 6) + ',' + (cy + 8) + ' ' + (cx + 6) + ',' + (cy + 8),
+      fill: '#c4b48a', stroke: '#8a7a58', 'stroke-width': 0.8,
+    }));
+  }
+
+  function drawMarbleSlide(group, slide, paints) {
+    const x = gx(slide.x);
+    const y = gy(slide.y);
+    const w = slide.w * SQ;
+    const h = slide.h * SQ;
+    group.appendChild(svgEl('rect', {
+      x, y, width: w, height: h, fill: paints.blackMarble, stroke: '#8a8498', 'stroke-width': 1.4,
+    }));
+    group.appendChild(svgEl('path', {
+      d: 'M' + (x + w * 0.28) + ',' + (y + 4) + ' L' + (x + w * 0.42) + ',' + (y + h - 4),
+      stroke: '#d8d4e0', 'stroke-width': 1.4, opacity: 0.45,
+    }));
+    group.appendChild(svgEl('path', {
+      d: 'M' + (x + w * 0.62) + ',' + (y + 6) + ' L' + (x + w * 0.74) + ',' + (y + h - 6),
+      stroke: '#efeaf4', 'stroke-width': 0.8, opacity: 0.35,
+    }));
+  }
+
+  function drawCryptPillar(group, pillar, paints) {
+    const x = gx(pillar.x);
+    const y = gy(pillar.y);
+    const w = (pillar.w || 2) * SQ;
+    const h = (pillar.h || 2) * SQ;
+    group.appendChild(svgEl('rect', {
+      x, y, width: w, height: h, fill: paints.crypt, stroke: '#1a1612', 'stroke-width': 1.2,
+    }));
+    group.appendChild(svgEl('rect', {
+      x: x + 4, y: y + 4, width: w - 8, height: h - 8, fill: '#4a4338', stroke: '#6d6254', 'stroke-width': 0.7,
+    }));
+    if (pillar.label) {
+      const t = svgEl('text', {
+        x: x + w / 2, y: y + h / 2 + 3, fill: '#e8d8b0', 'font-size': 8,
+        'font-family': 'Palatino, Georgia, serif', 'text-anchor': 'middle', 'font-weight': 700,
+      });
+      t.textContent = pillar.label;
+      group.appendChild(t);
+    }
+  }
+
+  function drawCryptSlab(group, slab, paints) {
+    const x = gx(slab.x);
+    const y = gy(slab.y);
+    const w = (slab.w || 1.4) * SQ;
+    const h = (slab.h || 0.7) * SQ;
+    group.appendChild(svgEl('rect', {
+      x, y, width: w, height: h, fill: paints.stone, stroke: '#6d6254', 'stroke-width': 0.9, rx: 1,
+    }));
+  }
+
+  function drawSarcophagus(group, tomb, paints) {
+    const x = gx(tomb.x);
+    const y = gy(tomb.y);
+    const w = (tomb.w || 1.8) * SQ;
+    const h = (tomb.h || 0.85) * SQ;
+    const fill = tomb.black ? paints.blackMarble : tomb.white ? paints.whiteMarble : paints.marble;
+    const stroke = tomb.black ? '#c9a15b' : '#8a8478';
+    group.appendChild(svgEl('rect', {
+      x, y, width: w, height: h, rx: 3, fill, stroke, 'stroke-width': 1.3,
+    }));
+    group.appendChild(svgEl('rect', {
+      x: x + 4, y: y + 4, width: Math.max(0, w - 8), height: Math.max(0, h - 8),
+      fill: 'none', stroke: tomb.black ? '#8a7040' : '#efe6d2', 'stroke-width': 0.7, opacity: 0.7,
+    }));
+  }
+
+  function drawLightCurtain(group, curtain, paints) {
+    const x = gx(curtain.x);
+    const y = gy(curtain.y);
+    const w = (curtain.w || 0.35) * SQ;
+    const h = (curtain.h || 3) * SQ;
+    group.appendChild(svgEl('rect', {
+      x, y, width: w, height: h, fill: paints.blueGlow, opacity: 0.95,
+    }));
+    group.appendChild(svgEl('rect', {
+      x: x + w * 0.28, y, width: w * 0.44, height: h, fill: '#b8e8ff', opacity: 0.35,
+    }));
+  }
+
+  function drawStainedGlass(group, win) {
+    const x = gx(win.x);
+    const y = gy(win.y);
+    const w = (win.w || 0.32) * SQ;
+    const h = (win.h || 1.4) * SQ;
+    group.appendChild(svgEl('rect', {
+      x, y, width: w, height: h, fill: '#2a2418', stroke: '#c9a15b', 'stroke-width': 1,
+    }));
+    const colors = ['#c43b4a', '#d4b45a', '#3a78b4', '#3a8a58', '#8a3aaa'];
+    const panes = Math.max(3, Math.round(h / 8));
+    for (let i = 0; i < panes; i++) {
+      group.appendChild(svgEl('rect', {
+        x: x + 1.5, y: y + 2 + i * ((h - 4) / panes),
+        width: Math.max(1, w - 3), height: Math.max(2, (h - 4) / panes - 1),
+        fill: colors[i % colors.length], opacity: 0.55,
+      }));
+    }
+  }
+
+  function drawBatShadow(group, shadow) {
+    const cx = gx(shadow.x);
+    const cy = gy(shadow.y);
+    group.appendChild(svgEl('ellipse', {
+      cx, cy, rx: (shadow.rx || 2.4) * SQ, ry: (shadow.ry || 1.4) * SQ,
+      fill: '#0a080c', opacity: shadow.opacity == null ? 0.38 : shadow.opacity,
+    }));
+    for (let i = 0; i < 5; i++) {
+      const bx = cx - 16 + i * 8;
+      const by = cy - 4 + (i % 2) * 5;
+      group.appendChild(svgEl('path', {
+        d: 'M' + bx + ',' + by + ' Q' + (bx - 4) + ',' + (by - 3) + ' ' + (bx - 6) + ',' + by
+          + ' Q' + (bx - 3) + ',' + (by + 1) + ' ' + bx + ',' + by
+          + ' Q' + (bx + 3) + ',' + (by + 1) + ' ' + (bx + 6) + ',' + by
+          + ' Q' + (bx + 4) + ',' + (by - 3) + ' ' + bx + ',' + by,
+        fill: '#1a1418', opacity: 0.7,
+      }));
+    }
+  }
+
+  function drawUnderwaterGlow(group, glow) {
+    group.appendChild(svgEl('ellipse', {
+      cx: gx(glow.x), cy: gy(glow.y),
+      rx: (glow.rx || 0.7) * SQ, ry: (glow.ry || 0.5) * SQ,
+      fill: '#7ec8d8', opacity: glow.opacity == null ? 0.35 : glow.opacity,
+    }));
+  }
+
+  function drawBronzeGuardian(group, statue) {
+    const cx = gx(statue.x);
+    const cy = gy(statue.y);
+    group.appendChild(svgEl('rect', {
+      x: cx - 7, y: cy - 10, width: 14, height: 20, rx: 2,
+      fill: '#8a6230', stroke: '#c9a15b', 'stroke-width': 1.2,
+    }));
+    group.appendChild(svgEl('circle', {
+      cx, cy: cy - 13, r: 4.2, fill: '#a87838', stroke: '#c9a15b', 'stroke-width': 0.9,
+    }));
+    group.appendChild(svgEl('rect', {
+      x: cx + 7, y: cy - 18, width: 2.2, height: 28, fill: '#d8c48a',
+    }));
+  }
+
   function render(spec, options) {
     const opts = options || {};
     const layer = opts.layer === 'player' ? 'player' : 'dm';
@@ -2945,6 +3352,9 @@
       fill: floorFill(paints, spec.floor || 'cobble'),
     }));
     (spec.regions || []).forEach((region) => drawRectFeature(terrain, region, paints));
+    (spec.floodedWaters || []).forEach((water) => drawFloodedWater(terrain, water, paints));
+    (spec.steppedDrops || []).forEach((drop) => drawSteppedDrop(terrain, drop));
+    (spec.marbleSlides || []).forEach((slide) => drawMarbleSlide(terrain, slide, paints));
     if (spec.wet) {
       terrain.appendChild(svgEl('rect', {
         x: gx(0), y: gy(0), width: spec.cols * SQ, height: spec.rows * SQ, fill: paints.wet,
@@ -3075,6 +3485,19 @@
     (spec.saggingBeds || []).forEach((b) => drawSaggingBed(props, b, paints));
     (spec.oakDesks || []).forEach((d) => drawOakDesk(props, d, paints));
     (spec.wallBlades || []).forEach((b) => drawWallBlade(props, b));
+    (spec.prisonCells || []).forEach((c) => drawPrisonCell(props, c, paints));
+    (spec.tortureRacks || []).forEach((r) => drawTortureRack(props, r));
+    (spec.ironMaidens || []).forEach((m) => drawIronMaiden(props, m));
+    (spec.stocks || []).forEach((s) => drawStocks(props, s));
+    (spec.crystalBraziers || []).forEach((b) => drawCrystalBrazier(props, b, paints));
+    (spec.equestrianGolems || []).forEach((g) => drawEquestrianGolem(props, g));
+    (spec.hourglasses || []).forEach((g) => drawHourglass(props, g));
+    (spec.cryptPillars || []).forEach((p) => drawCryptPillar(props, p, paints));
+    (spec.cryptSlabs || []).forEach((s) => drawCryptSlab(props, s, paints));
+    (spec.sarcophagi || []).forEach((s) => drawSarcophagus(props, s, paints));
+    (spec.lightCurtains || []).forEach((c) => drawLightCurtain(props, c, paints));
+    (spec.stainedGlass || []).forEach((w) => drawStainedGlass(props, w));
+    (spec.bronzeGuardians || []).forEach((s) => drawBronzeGuardian(props, s));
 
     const atmosphere = svgEl('g', { class: 'bm-atmosphere' });
     svg.appendChild(atmosphere);
@@ -3089,6 +3512,8 @@
     (spec.windStreaks || []).forEach((w) => drawWindStreak(atmosphere, w));
     (spec.frosts || []).forEach((f) => drawFrostTint(atmosphere, f));
     (spec.floorFogs || []).forEach((f) => drawFloorFog(atmosphere, f));
+    (spec.batShadows || []).forEach((s) => drawBatShadow(atmosphere, s));
+    (spec.underwaterGlows || []).forEach((g) => drawUnderwaterGlow(atmosphere, g));
     if (spec.lichen) drawLichenTint(atmosphere, spec, paints);
     if (spec.lightning) drawLightningTint(atmosphere, spec);
     if (spec.rain) {

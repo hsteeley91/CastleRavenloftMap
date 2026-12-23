@@ -1371,6 +1371,154 @@ test.describe('Castle Ravenloft Map', () => {
     }
   });
 
+  test('segment 7 battle maps render, toggle layers, and sync player-safe view', async ({ browser }) => {
+    test.setTimeout(480000);
+    const viewports = [
+      { name: 'desktop', width: 1366, height: 640 },
+      { name: 'ipad', width: 1024, height: 768 },
+    ];
+    const dungeonRooms = ['K73', 'K74', 'K75', 'K76', 'K77', 'K78'];
+    const cryptRooms = ['K79', 'K80', 'K81', 'K82', 'K83', 'K84', 'K85', 'K86', 'K87', 'K88'];
+    const rooms = dungeonRooms.concat(cryptRooms);
+    const showcase = new Set(['K76', 'K78', 'K84', 'K86']);
+    fs.mkdirSync(ARTIFACTS, { recursive: true });
+
+    for (const viewport of viewports) {
+      const context = await browser.newContext({ viewport, acceptDownloads: true });
+      const dm = await context.newPage();
+      const dmErrors = watchConsole(dm);
+      await dm.setViewportSize({ width: viewport.width, height: viewport.height });
+      await clearState(dm);
+      await dm.reload();
+      await dm.getByTestId('floor-dungeons').click();
+
+      await expect(dm.getByTestId('battle-map-badge-K76')).toBeVisible();
+      await dm.getByTestId('room-K76').hover();
+      await expect(dm.getByTestId('map-tooltip')).toContainText('Battle Map');
+      if (viewport.name === 'desktop') {
+        await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_dungeons_floor_badges_desktop.png') });
+      }
+
+      await dm.getByTestId('floor-catacombs').click();
+      await expect(dm.getByTestId('battle-map-badge-K84')).toBeVisible();
+      if (viewport.name === 'desktop') {
+        await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_crypts_floor_badges_desktop.png') });
+      }
+
+      for (const roomId of rooms) {
+        if (cryptRooms.includes(roomId)) {
+          await dm.getByTestId('floor-catacombs').click();
+        } else {
+          await dm.getByTestId('floor-dungeons').click();
+        }
+        await dm.getByTestId('room-' + roomId).click({ force: true });
+        await expect(dm.getByTestId('battle-map-card')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview-svg')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview-svg')).toHaveAttribute('data-room-id', roomId);
+        await expect(dm.getByTestId('battle-map-preview').getByTestId('battle-grid')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview').getByTestId('battle-compass')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview').getByTestId('battle-scale')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview-svg')).toHaveAttribute('data-cols', /.+/);
+        if (showcase.has(roomId)) {
+          await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_' + roomId.toLowerCase() + '_drawer_' + viewport.name + '.png') });
+        }
+
+        await dm.getByTestId('btn-open-battle-map').click();
+        const modal = dm.getByTestId('battle-map-modal');
+        const viewerSvg = modal.getByTestId('battle-map-svg');
+        await expect(modal).toBeVisible();
+        await expect(viewerSvg).toBeVisible();
+        await expect(viewerSvg).toHaveAttribute('data-layer', 'dm');
+        await expect(viewerSvg.getByTestId('battle-dm-layer')).toBeVisible();
+        await expect(viewerSvg.getByTestId('battle-grid')).toBeVisible();
+        await expect(viewerSvg.getByTestId('battle-compass')).toBeVisible();
+        await expect(viewerSvg.getByTestId('battle-scale')).toBeVisible();
+        await expect(viewerSvg).toContainText('25 ft');
+        await expect(viewerSvg).toContainText('1 sq = 5 ft');
+
+        if (roomId === 'K76') {
+          await expect(viewerSvg).toContainText('Strahd Zombies');
+          await expect(viewerSvg).toContainText('→ K77');
+        }
+        if (roomId === 'K78') {
+          await expect(viewerSvg).toContainText('Iron Golems');
+          await expect(viewerSvg).toContainText('→ K83');
+        }
+        if (roomId === 'K84') {
+          await expect(viewerSvg).toContainText('St. Markovia');
+          await expect(viewerSvg).toContainText('→ K85');
+        }
+        if (roomId === 'K86') {
+          await expect(viewerSvg).toContainText("Strahd's Coffin");
+          await expect(viewerSvg).toContainText('→ K84');
+        }
+
+        if (showcase.has(roomId)) {
+          await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_' + roomId.toLowerCase() + '_svg.png') });
+          await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_' + roomId.toLowerCase() + '_viewer_dm_' + viewport.name + '.png') });
+        }
+
+        await dm.getByTestId('btn-battle-layer-player').click();
+        await expect(viewerSvg).toHaveAttribute('data-layer', 'player');
+        await expect(viewerSvg.getByTestId('battle-dm-layer')).toBeHidden();
+        await expect(viewerSvg).not.toContainText('Strahd Zombies');
+        await expect(viewerSvg).not.toContainText('Iron Golems');
+        await expect(viewerSvg).not.toContainText('St. Markovia');
+        await expect(viewerSvg).not.toContainText("Strahd's Coffin");
+        await expect(viewerSvg).not.toContainText('→ K77');
+        await expect(viewerSvg).not.toContainText('→ K83');
+        await expect(viewerSvg).not.toContainText('→ K85');
+        await expect(viewerSvg).not.toContainText('→ K84');
+        if (showcase.has(roomId)) {
+          await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_' + roomId.toLowerCase() + '_viewer_player_' + viewport.name + '.png') });
+        }
+
+        await dm.getByTestId('btn-battle-grid').click();
+        await expect(viewerSvg).toHaveAttribute('data-grid', 'off');
+        await dm.getByTestId('btn-battle-grid').click();
+        await expect(viewerSvg).toHaveAttribute('data-grid', 'on');
+
+        if (roomId === 'K78') {
+          const downloadPromise = dm.waitForEvent('download');
+          await dm.getByTestId('btn-download-battle-svg').click();
+          const download = await downloadPromise;
+          expect(download.suggestedFilename().toLowerCase()).toContain('k78');
+        }
+
+        await dm.getByTestId('btn-battle-layer-dm').click();
+        await dm.getByTestId('btn-close-battle-map').click();
+        await expect(dm.getByTestId('battle-map-modal')).toBeHidden();
+        await dm.locator('#drawerClose').click();
+      }
+
+      const player = await context.newPage();
+      const playerErrors = watchConsole(player);
+      await player.setViewportSize({ width: viewport.width, height: viewport.height });
+      await player.goto('/?mode=player');
+      await expect(player.getByTestId('castle-map')).toBeVisible();
+
+      await dm.getByTestId('floor-dungeons').click();
+      await dm.getByTestId('room-K78').click({ force: true });
+      await expect(dm.getByTestId('battle-map-card')).toBeVisible();
+      await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_dungeons_floor_drawer_' + viewport.name + '.png') });
+      await dm.getByTestId('btn-open-battle-map').click();
+      await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_dungeons_floor_viewer_' + viewport.name + '.png') });
+      await dm.getByTestId('btn-show-battle-map').click();
+      await expect(player.getByTestId('player-battle-map-modal')).toBeVisible();
+      await expect(player.getByTestId('player-battle-map-svg')).toBeVisible();
+      await expect(player.getByTestId('player-battle-map-svg')).toHaveAttribute('data-layer', 'player');
+      await expect(player.getByTestId('player-battle-map-host')).not.toContainText('Iron Golems');
+      await expect(player.getByTestId('player-battle-map-host')).not.toContainText('R:K37');
+      await expect(player.getByTestId('player-battle-map-host')).not.toContainText('→ K77');
+      await expect(player.getByTestId('player-battle-map-host')).not.toContainText('→ K83');
+      await player.screenshot({ path: path.join(ARTIFACTS, 'battle_map_k78_player_sync_' + viewport.name + '.png') });
+
+      expect(dmErrors, dmErrors.join('\n')).toEqual([]);
+      expect(playerErrors, playerErrors.join('\n')).toEqual([]);
+      await context.close();
+    }
+  });
+
   test('room connectors render, stay spoiler-safe, and sync discovery', async ({ browser }) => {
     test.setTimeout(180000);
     const viewports = [
