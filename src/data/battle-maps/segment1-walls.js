@@ -319,13 +319,13 @@
         { x: 17.2, y: 6, rx: 1.8, ry: 3.2, opacity: 0.8 },
       ],
       playerNotes: [
-        { x: 13.2, y: 6, text: 'Overlook' },
+        { x: 12.6, y: 6, text: 'Overlook' },
       ],
       exits: [
         { x: 1.4, y: 6, text: '→ K5' },
       ],
       dmBadges: [
-        { x: 15.4, y: 6, text: '1,000 ft drop' },
+        { x: 15.6, y: 4.35, text: '1,000 ft drop' },
         { x: 13.4, y: 10.6, text: 'PP 15 → K88' },
       ],
     },
