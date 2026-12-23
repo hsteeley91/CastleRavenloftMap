@@ -49,7 +49,7 @@ body {
 
 .floor-nav { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
 .floor-nav button, .top-actions button, .drawer-actions button, .map-toolbar button,
-.dm-rail button, .modal-card button, .pills button, .toggle-list button {
+.dm-rail button, .modal-card button, .pills button, .toggle-list button, .pin-list button {
   font: inherit;
   color: var(--text);
   background: #2b221c;
@@ -92,6 +92,7 @@ body {
   display: flex; justify-content: space-between; align-items: center;
   padding: 8px 12px; color: var(--gold-bright); border-bottom: 1px solid var(--line);
 }
+.map-toolbar-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .map-viewport {
   flex: 1; overflow: hidden; touch-action: none; cursor: grab; position: relative;
 }
@@ -110,7 +111,11 @@ body {
 .stair-badge { cursor: help; }
 .pin-party { fill: #8b1e2d; stroke: #f0d59a; stroke-width: 2; }
 .pin-strahd { fill: #1a0a10; stroke: #c43b4a; stroke-width: 2; }
-.pin-member { fill: #3d5a80; stroke: #dbe7f5; stroke-width: 1.5; }
+.pin-member { fill: #3d5a80; stroke: #dbe7f5; stroke-width: 1.5; cursor: pointer; }
+.pin-member.selected { stroke: var(--gold-bright); stroke-width: 2.5; }
+.pin-recall-chip { cursor: pointer; }
+.pin-recall-chip circle { fill: #8b1e2d; stroke: #f0d59a; stroke-width: 1.5; }
+.pin-recall-chip text { fill: #f4ead7; font-size: 11px; font-weight: 700; pointer-events: none; text-anchor: middle; }
 .floor-overlay-image { pointer-events: none; }
 .room-shape:focus, .stair-badge:focus, .pin-party:focus, .pin-strahd:focus, .pin-member:focus {
   outline: none;
@@ -124,6 +129,26 @@ body {
 .room-kicker { margin: 0; color: var(--gold); letter-spacing: 0.12em; }
 .room-status { color: var(--muted); }
 .drawer-actions, .pills, .toggle-list, .pin-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.pin-list { flex-direction: column; align-items: stretch; }
+.pin-row { display: flex; align-items: center; gap: 6px; }
+.pin-row .pin-place { flex: 1; text-align: left; }
+.pin-row .pin-place.active, .pin-list > .pin-place.active { border-color: var(--gold); color: var(--gold-bright); }
+.pin-recall {
+  min-width: 36px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-color: var(--blood-bright) !important;
+  color: #f4d0c8 !important;
+  font-weight: 700;
+}
+.pin-recall:hover { background: #3a1820; }
+.pin-reunite { border-color: var(--gold) !important; color: var(--gold-bright) !important; }
+.drawer-split-pins { margin: 0 0 12px; }
+.drawer-split-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: #241c16; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px;
+}
+.drawer-split-row span { color: var(--parchment); }
 .pills button, .toggle-list button { border-radius: 8px; }
 blockquote {
   margin: 0 0 12px; padding: 10px 12px; background: #241c16; border-left: 3px solid var(--gold); color: var(--parchment);
@@ -148,6 +173,8 @@ blockquote {
 .player-mode #overlayModal,
 .player-mode #sessionModal,
 .player-mode #recapModal,
+.player-mode #pinsModal,
+.player-mode #btnReuniteAllMap,
 .player-mode #lightbox { display: none !important; }
 .player-mode .stage { grid-template-columns: 1fr; }
 .player-mode .player-header { display: flex !important; justify-content: space-between; align-items: center; gap: 12px; min-width: 220px; }
@@ -171,6 +198,7 @@ blockquote {
 @media (max-width: 430px) {
   .brand h1 { font-size: 1rem; }
   .top-actions button, .floor-nav button { padding: 8px 10px; }
+  .pin-recall { min-width: 42px; min-height: 40px; }
 }
 
 .map-tooltip {

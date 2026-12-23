@@ -20,6 +20,11 @@
     playerRoomName: document.getElementById('playerRoomName'),
     followDm: document.getElementById('followDm'),
     pinList: document.getElementById('pinList'),
+    pinListModal: document.getElementById('pinListModal'),
+    pinsModal: document.getElementById('pinsModal'),
+    drawerSplitPins: document.getElementById('drawerSplitPins'),
+    drawerSplitPinList: document.getElementById('drawerSplitPinList'),
+    btnReuniteAllMap: document.getElementById('btnReuniteAllMap'),
     syncStatus: document.getElementById('syncStatus'),
     hostModal: document.getElementById('hostModal'),
     encounterModal: document.getElementById('encounterModal'),
@@ -33,6 +38,7 @@
   const view = { x: 0, y: 0, scale: 1 };
   let selectedRoom = null;
   let placingPin = 'party';
+  let selectedSplitPin = null;
   let state = loadState();
   let session = window.RavenSession.load();
   let sync = null;
@@ -357,14 +363,41 @@
     if (!svg.dataset.bound) {
       svg.dataset.bound = '1';
       svg.addEventListener('click', (ev) => {
+        if (isPlayer) return;
+        const recallChip = ev.target.closest('[data-recall-pin]');
+        if (recallChip) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          recallSplitPin(recallChip.getAttribute('data-recall-pin'));
+          return;
+        }
+        const pin = ev.target.closest('[data-pin-type]');
+        if (pin) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          handlePinClick(pin, ev);
+          return;
+        }
         const target = ev.target.closest('[data-room-id]');
-        if (!target || isPlayer) return;
+        if (!target) {
+          selectedSplitPin = null;
+          return;
+        }
         const id = target.getAttribute('data-room-id');
         if (placingPin && placingPin !== 'party') {
           placeNamedPin(placingPin, id);
           return;
         }
+        selectedSplitPin = null;
         cycleRoom(id);
+      });
+      svg.addEventListener('contextmenu', (ev) => {
+        if (isPlayer) return;
+        const pin = ev.target.closest('[data-pin-type="member"]');
+        if (!pin) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        recallSplitPin(pin.getAttribute('data-pin-name'));
       });
     }
 
@@ -461,6 +494,22 @@
     }
   }
 
+  function pinsInRoom(roomId) {
+    const names = [];
+    if (state.pins.party.roomId === roomId) names.push('Party');
+    DATA.PARTY_MEMBERS.forEach((name) => {
+      if (state.pins[name].enabled && state.pins[name].roomId === roomId) names.push(name);
+    });
+    if (!isPlayer && state.pins.strahd.roomId === roomId) names.push('Strahd');
+    return names;
+  }
+
+  function pinOffsetX(roomId, pinName) {
+    const names = pinsInRoom(roomId);
+    const idx = Math.max(0, names.indexOf(pinName));
+    return (idx - (names.length - 1) / 2) * 16;
+  }
+
   function drawPins(svg, layout) {
     const place = (roomId, cls, testid, label, pinType, pinName) => {
       if (!roomId) return;
@@ -470,8 +519,10 @@
       const shape = layout.rooms.find((r) => r.id === roomId);
       if (!shape) return;
       const c = MAPS.centerOf(shape);
+      const ox = pinOffsetX(roomId, pinName);
+      const pinClass = cls + (pinType === 'member' && selectedSplitPin === pinName ? ' selected' : '');
       const pin = svgEl('circle', {
-        cx: c.x, cy: c.y + 26, r: 7, class: cls,
+        cx: c.x + ox, cy: c.y + 26, r: 7, class: pinClass,
         'data-testid': testid,
         'data-pin-type': pinType,
         'data-pin-name': pinName,
@@ -480,9 +531,24 @@
       markInteractive(pin, 'pin');
       svg.appendChild(pin);
       if (label) {
-        const t = svgEl('text', { x: c.x + 12, y: c.y + 30, fill: '#f4ead7', 'font-size': 10 });
+        const t = svgEl('text', { x: c.x + ox + 12, y: c.y + 30, fill: '#f4ead7', 'font-size': 10 });
         t.textContent = label;
         svg.appendChild(t);
+      }
+      if (!isPlayer && pinType === 'member' && selectedSplitPin === pinName) {
+        const chip = svgEl('g', {
+          class: 'pin-recall-chip',
+          'data-recall-pin': pinName,
+          'data-testid': 'recall-chip-' + pinName,
+          role: 'button',
+          tabindex: '0',
+          'aria-label': 'Recall ' + pinName + ' to Party',
+        });
+        chip.appendChild(svgEl('circle', { cx: c.x + ox + 16, cy: c.y + 14, r: 9 }));
+        const xMark = svgEl('text', { x: c.x + ox + 16, y: c.y + 18 });
+        xMark.textContent = '×';
+        chip.appendChild(xMark);
+        svg.appendChild(chip);
       }
     };
     place(state.pins.party.roomId, 'pin-party', 'party-pin', 'Party', 'party', 'Party');
@@ -556,11 +622,15 @@
       if (isPlayer && pinType === 'strahd') return null;
       if (isPlayer && roomStatus(roomId) === 'hidden') return null;
       const room = DATA.ROOM_BY_ID[roomId];
-      const typeLabel = pinType === 'strahd' ? 'DM-only Strahd pin' : pinType === 'party' ? 'Party pin' : 'Party member pin';
+      const typeLabel = pinType === 'strahd' ? 'DM-only Strahd pin' : pinType === 'party' ? 'Party pin' : 'Split player pin';
+      const lines = room ? [room.id + ' · ' + room.name] : [];
+      if (!isPlayer && pinType === 'member') {
+        lines.push('Right-click, Shift-click, or tap × to Recall to Party');
+      }
       return {
         title: pinName,
         kicker: typeLabel,
-        lines: room ? [room.id + ' · ' + room.name] : [],
+        lines,
       };
     }
     return null;
@@ -647,6 +717,7 @@
     fillToggles('secretList', room.secretDoors, 'Reveal secret door');
     fillToggles('trapList', room.traps, 'Reveal trap');
     if (battleUi) battleUi.fillPreview(id);
+    renderDrawerSplitPins(id);
     renderRoomImages(id);
   }
 
@@ -805,23 +876,174 @@
     renderMap();
   }
 
-  function renderPins() {
+  function isSplitPinActive(name) {
+    const pin = state.pins[name];
+    return !!(pin && pin.enabled && pin.roomId);
+  }
+
+  function activeSplitPins() {
+    return DATA.PARTY_MEMBERS.filter(isSplitPinActive);
+  }
+
+  function splitPinsInRoom(roomId) {
+    return DATA.PARTY_MEMBERS.filter((name) => isSplitPinActive(name) && state.pins[name].roomId === roomId);
+  }
+
+  function refreshOpenDrawer() {
+    if (!isPlayer && selectedRoom && els.drawer && !els.drawer.classList.contains('hidden')) {
+      renderDrawerSplitPins(selectedRoom);
+    }
+  }
+
+  function recallSplitPin(name) {
+    if (isPlayer || !name || name === 'party' || name === 'strahd') return;
+    if (!state.pins[name] || DATA.PARTY_MEMBERS.indexOf(name) === -1) return;
+    state.pins[name].enabled = false;
+    state.pins[name].roomId = null;
+    if (placingPin === name) placingPin = 'party';
+    if (selectedSplitPin === name) selectedSplitPin = null;
+    if (els.syncStatus) els.syncStatus.textContent = name + ' recalled to the party pin';
+    publish();
+    refreshOpenDrawer();
+  }
+
+  function reuniteAllPins() {
     if (isPlayer) return;
-    els.pinList.innerHTML = '';
-    const add = (key, label) => {
+    const names = activeSplitPins();
+    if (!names.length) return;
+    names.forEach((name) => {
+      state.pins[name].enabled = false;
+      state.pins[name].roomId = null;
+    });
+    placingPin = 'party';
+    selectedSplitPin = null;
+    if (els.syncStatus) els.syncStatus.textContent = 'All split players reunited with the party pin';
+    publish();
+    refreshOpenDrawer();
+  }
+
+  function handlePinClick(pin, ev) {
+    const pinType = pin.getAttribute('data-pin-type');
+    const pinName = pin.getAttribute('data-pin-name');
+    const roomId = pin.getAttribute('data-room-id');
+    if (pinType === 'member' && ev.shiftKey) {
+      recallSplitPin(pinName);
+      return;
+    }
+    if (placingPin && placingPin !== 'party' && roomId) {
+      placeNamedPin(placingPin, roomId);
+      return;
+    }
+    if (pinType === 'member') {
+      selectedSplitPin = pinName;
+      selectedRoom = roomId;
+      renderMap();
+      if (roomId) openDrawer(roomId);
+      return;
+    }
+    selectedSplitPin = null;
+    if (roomId) {
+      selectedRoom = roomId;
+      openDrawer(roomId);
+      renderMap();
+    }
+  }
+
+  function makeRecallButton(name, testid) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pin-recall';
+    btn.dataset.testid = testid;
+    btn.setAttribute('aria-label', 'Recall ' + name + ' to Party');
+    btn.title = 'Recall ' + name + ' to Party';
+    btn.textContent = '×';
+    btn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      recallSplitPin(name);
+    });
+    return btn;
+  }
+
+  function fillPinList(container, testPrefix) {
+    if (!container) return;
+    container.innerHTML = '';
+    const prefix = testPrefix || '';
+
+    const partyBtn = document.createElement('button');
+    partyBtn.type = 'button';
+    partyBtn.className = 'pin-place' + (placingPin === 'party' ? ' active' : '');
+    partyBtn.textContent = 'Party' + (state.pins.party.roomId ? ' · ' + state.pins.party.roomId : '');
+    partyBtn.dataset.testid = prefix + 'pinbtn-party';
+    partyBtn.addEventListener('click', () => {
+      placingPin = 'party';
+      els.syncStatus.textContent = 'Party pin follows the current room';
+      renderPins();
+    });
+    container.appendChild(partyBtn);
+
+    DATA.PARTY_MEMBERS.forEach((name) => {
+      const row = document.createElement('div');
+      row.className = 'pin-row';
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = label + (state.pins[key].roomId ? ' · ' + state.pins[key].roomId : '');
-      btn.dataset.testid = 'pinbtn-' + key;
+      btn.className = 'pin-place' + (placingPin === name ? ' active' : '');
+      btn.textContent = name + (state.pins[name].roomId ? ' · ' + state.pins[name].roomId : '');
+      btn.dataset.testid = prefix + 'pinbtn-' + name;
       btn.addEventListener('click', () => {
-        if (key !== 'party') state.pins[key].enabled = true;
-        placingPin = key;
-        els.syncStatus.textContent = 'Click a room to place ' + label;
+        state.pins[name].enabled = true;
+        placingPin = name;
+        els.syncStatus.textContent = 'Click a room to place ' + name;
+        if (els.pinsModal) els.pinsModal.classList.add('hidden');
+        renderPins();
       });
-      els.pinList.appendChild(btn);
-    };
-    add('party', 'Party');
-    DATA.PARTY_MEMBERS.forEach((name) => add(name, name));
+      row.appendChild(btn);
+      if (isSplitPinActive(name)) {
+        row.appendChild(makeRecallButton(name, prefix + 'recall-' + name));
+      }
+      container.appendChild(row);
+    });
+
+    if (activeSplitPins().length) {
+      const reunite = document.createElement('button');
+      reunite.type = 'button';
+      reunite.className = 'pin-reunite';
+      reunite.dataset.testid = prefix + 'btn-reunite-all';
+      reunite.textContent = 'Reunite All';
+      reunite.addEventListener('click', () => reuniteAllPins());
+      container.appendChild(reunite);
+    }
+  }
+
+  function renderPins() {
+    if (isPlayer) return;
+    fillPinList(els.pinList, '');
+    fillPinList(els.pinListModal, 'modal-');
+    const hasSplits = activeSplitPins().length > 0;
+    if (els.btnReuniteAllMap) els.btnReuniteAllMap.classList.toggle('hidden', !hasSplits);
+  }
+
+  function renderDrawerSplitPins(roomId) {
+    if (!els.drawerSplitPins || !els.drawerSplitPinList) return;
+    const names = splitPinsInRoom(roomId);
+    els.drawerSplitPinList.innerHTML = '';
+    if (!names.length) {
+      els.drawerSplitPins.classList.add('hidden');
+      return;
+    }
+    els.drawerSplitPins.classList.remove('hidden');
+    names.forEach((name) => {
+      const row = document.createElement('div');
+      row.className = 'drawer-split-row';
+      row.dataset.testid = 'drawer-split-' + name;
+      const label = document.createElement('span');
+      label.textContent = name;
+      row.appendChild(label);
+      const recall = makeRecallButton(name, 'drawer-recall-' + name);
+      recall.textContent = '× Recall to Party';
+      row.appendChild(recall);
+      els.drawerSplitPinList.appendChild(row);
+    });
   }
 
   function placeNamedPin(key, roomId) {
@@ -831,7 +1053,9 @@
       state.pins[key].enabled = true;
     }
     placingPin = 'party';
+    selectedSplitPin = key !== 'strahd' && key !== 'party' ? key : null;
     publish();
+    if (selectedRoom && !els.drawer.classList.contains('hidden')) renderDrawerSplitPins(selectedRoom);
   }
 
   function updateSessionUi() {
@@ -968,6 +1192,7 @@
     updateSessionUi();
     if (!isPlayer && selectedRoom && !els.drawer.classList.contains('hidden')) {
       document.getElementById('drawerStatus').textContent = roomStatus(selectedRoom);
+      renderDrawerSplitPins(selectedRoom);
     }
   }
 
@@ -1203,6 +1428,23 @@
       state.pins.strahd.roomId = null;
       publish();
     });
+    document.getElementById('btnPins').addEventListener('click', () => {
+      renderPins();
+      els.pinsModal.classList.remove('hidden');
+    });
+    document.getElementById('btnClosePins').addEventListener('click', () => {
+      els.pinsModal.classList.add('hidden');
+    });
+    if (els.btnReuniteAllMap) {
+      els.btnReuniteAllMap.addEventListener('click', () => reuniteAllPins());
+    }
+    els.map.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      const chip = ev.target.closest && ev.target.closest('[data-recall-pin]');
+      if (!chip) return;
+      ev.preventDefault();
+      recallSplitPin(chip.getAttribute('data-recall-pin'));
+    });
     document.getElementById('btnHost').addEventListener('click', hostSession);
     document.getElementById('btnCloseHost').addEventListener('click', () => els.hostModal.classList.add('hidden'));
     document.getElementById('btnCopyUrl').addEventListener('click', async () => {
@@ -1379,6 +1621,8 @@
     playerPayload,
     tooltipPayload,
     battleUi: () => battleUi,
+    recallSplitPin,
+    reuniteAllPins,
   };
 
   init();
