@@ -1,12 +1,56 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
+const { spawn } = require('child_process');
 
 const ARTIFACTS = '/opt/cursor/artifacts';
+const TEST_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64'
+);
 
 async function clearState(page) {
   await page.goto('/');
-  await page.evaluate(() => localStorage.removeItem('ravenloft-map-v1'));
+  await page.getByTestId('castle-map').waitFor();
+  await page.evaluate(async () => {
+    localStorage.removeItem('ravenloft-map-v1');
+    localStorage.removeItem('ravenloft-session-v1');
+    if (window.RavenReferences && window.RavenReferences.clearAll) {
+      await window.RavenReferences.clearAll();
+    }
+  });
+}
+
+function watchConsole(page) {
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(String(err)));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+  return errors;
+}
+
+async function writeTestPng(filePath) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const { spawnSync } = require('child_process');
+  const py = `
+import struct, zlib, pathlib
+w, h = 180, 110
+rows = []
+for y in range(h):
+    row = bytearray([0])
+    for x in range(w):
+        row.extend((196, 48 + (x % 40), 42) if (x // 12 + y // 12) % 2 == 0 else (232, 196, 92))
+    rows.append(bytes(row))
+raw = b''.join(rows)
+def chunk(tag, data):
+    return struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data) & 0xffffffff)
+png = b'\\x89PNG\\r\\n\\x1a\\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b'')
+pathlib.Path(${JSON.stringify(filePath)}).write_bytes(png)
+`;
+  const result = spawnSync('python3', ['-c', py], { encoding: 'utf8' });
+  if (result.status !== 0) fs.writeFileSync(filePath, TEST_PNG);
+  return filePath;
 }
 
 test.describe('Castle Ravenloft Map', () => {
@@ -116,5 +160,216 @@ test.describe('Castle Ravenloft Map', () => {
     await expect(page.getByTestId('follow-dm')).toBeVisible();
     await expect(page.locator('#dmActions')).toBeHidden();
     await expect(page.getByTestId('btn-host')).toBeHidden();
+  });
+
+  test('DM and player tooltips stay spoiler-safe across viewports', async ({ browser }) => {
+    test.setTimeout(120000);
+    const viewports = [
+      { name: 'desktop', width: 1366, height: 640 },
+      { name: 'ipad', width: 1024, height: 768 },
+      { name: 'mobile', width: 390, height: 844 },
+    ];
+    fs.mkdirSync(ARTIFACTS, { recursive: true });
+
+    for (const viewport of viewports) {
+      const context = await browser.newContext({ viewport });
+      const dm = await context.newPage();
+      const dmErrors = watchConsole(dm);
+      await clearState(dm);
+      await dm.reload();
+      await dm.getByTestId('floor-main').click();
+      await dm.getByTestId('room-K7').hover();
+      const dmTip = dm.getByTestId('map-tooltip');
+      await expect(dmTip).toBeVisible();
+      await expect(dmTip).toContainText('K7');
+      await expect(dmTip).toContainText('Entry');
+      await expect(dmTip).toContainText('Hidden');
+
+      await dm.getByTestId('room-K7').click();
+      await dm.getByTestId('room-notes').fill('The portcullis chain is trapped.');
+      await dm.locator('#drawerClose').click();
+      await dm.getByTestId('room-K7').hover();
+      await expect(dm.getByTestId('map-tooltip')).toContainText('Notes');
+      await expect(dm.getByTestId('map-tooltip')).toContainText('Explored');
+
+      await dm.getByTestId('room-K18').click();
+      await dm.locator('#drawerClose').click();
+      await dm.getByTestId('stair-badge-K18').hover();
+      await expect(dm.getByTestId('map-tooltip')).toContainText('Catacombs');
+
+      await dm.getByTestId('room-K18').click();
+      await dm.evaluate(() => document.getElementById('btnPlaceStrahd').click());
+      await dm.locator('#drawerClose').click();
+      await dm.getByTestId('strahd-pin').hover();
+      await expect(dm.getByTestId('map-tooltip')).toContainText('Strahd');
+
+      const player = await context.newPage();
+      const playerErrors = watchConsole(player);
+      await player.goto('/?mode=player');
+      await expect(player.getByTestId('castle-map')).toBeVisible();
+      await expect(player.getByTestId('room-K7')).toHaveAttribute('data-status', /explored|current/);
+      await expect(player.getByTestId('room-K7')).toHaveAttribute('data-tooltip-kind', 'room');
+      await player.getByTestId('room-K7').hover();
+      await expect(player.getByTestId('map-tooltip')).toBeVisible();
+      await expect(player.getByTestId('map-tooltip')).toContainText('K7');
+      await expect(player.getByTestId('map-tooltip')).toContainText('Entry');
+      await expect(player.getByTestId('map-tooltip')).not.toContainText('portcullis');
+      await expect(player.getByTestId('map-tooltip')).not.toContainText('Notes');
+      await expect(player.getByTestId('map-tooltip')).not.toContainText('Secrets');
+      await player.screenshot({ path: path.join(ARTIFACTS, 'player_tooltip_' + viewport.name + '.png') });
+
+      await player.getByTestId('room-K10').hover({ force: true });
+      await expect(player.getByTestId('map-tooltip')).toBeHidden();
+      await expect(player.getByTestId('strahd-pin')).toHaveCount(0);
+
+      await dm.screenshot({ path: path.join(ARTIFACTS, 'dm_tooltip_' + viewport.name + '.png') });
+      expect(dmErrors, dmErrors.join('\n')).toEqual([]);
+      expect(playerErrors, playerErrors.join('\n')).toEqual([]);
+      await context.close();
+    }
+  });
+
+  test('IndexedDB floor overlay and room images persist after reload', async ({ page }) => {
+    test.setTimeout(120000);
+    const viewports = [
+      { name: 'desktop', width: 1366, height: 640 },
+      { name: 'ipad', width: 1024, height: 768 },
+      { name: 'mobile', width: 390, height: 844 },
+    ];
+    const pngPath = await writeTestPng(path.join('/tmp', 'ravenloft-ref.png'));
+    fs.mkdirSync(ARTIFACTS, { recursive: true });
+    const errors = watchConsole(page);
+
+    for (const viewport of viewports) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await clearState(page);
+      await page.reload();
+
+      await page.getByTestId('btn-overlay').click();
+      await expect(page.getByTestId('overlay-modal')).toBeVisible();
+      await expect(page.getByTestId('overlay-modal')).toContainText('Stored locally in your browser (IndexedDB)');
+      await page.getByTestId('overlay-input').setInputFiles(pngPath);
+      await page.getByTestId('overlay-opacity').evaluate((el) => {
+        el.value = '60';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await page.getByTestId('btn-close-overlay').click();
+      await expect(page.getByTestId('floor-overlay')).toBeVisible();
+
+      await page.getByTestId('floor-main').click();
+      await page.getByTestId('room-K8').click();
+      await expect(page.getByTestId('local-store-note')).toContainText('IndexedDB');
+      await page.getByTestId('room-image-input').setInputFiles(pngPath);
+      await expect(page.locator('[data-testid^="room-thumb-"]')).toHaveCount(1);
+      await page.locator('[data-testid^="room-thumb-"] img').click();
+      await expect(page.getByTestId('lightbox')).toBeVisible();
+      await expect(page.getByTestId('lightbox-image')).toBeVisible();
+      await page.screenshot({ path: path.join(ARTIFACTS, 'room_image_lightbox_' + viewport.name + '.png') });
+      await page.getByRole('button', { name: 'Close image' }).click();
+
+      await page.reload();
+      await expect(page.getByTestId('floor-overlay')).toBeVisible();
+      await page.getByTestId('floor-main').click();
+      await page.getByTestId('room-K8').click();
+      await expect(page.locator('[data-testid^="room-thumb-"]')).toHaveCount(1);
+      await page.locator('[data-testid^="room-thumb-"] img').click();
+      await expect(page.getByTestId('lightbox')).toBeVisible();
+      await page.screenshot({ path: path.join(ARTIFACTS, 'indexeddb_persist_reload_' + viewport.name + '.png') });
+      expect(errors, errors.join('\n')).toEqual([]);
+      errors.length = 0;
+    }
+  });
+
+  test('session recap exports markdown and writes sync-server files', async ({ page }) => {
+    test.setTimeout(120000);
+    const viewports = [
+      { name: 'desktop', width: 1366, height: 640 },
+      { name: 'ipad', width: 1024, height: 768 },
+      { name: 'mobile', width: 390, height: 844 },
+    ];
+    const sessionsDir = path.join(__dirname, '..', 'sessions');
+    fs.rmSync(sessionsDir, { recursive: true, force: true });
+
+    const server = spawn('node', ['server/sync-server.js'], {
+      cwd: path.join(__dirname, '..'),
+      env: Object.assign({}, process.env, { PORT: '8787' }),
+      stdio: 'pipe',
+    });
+    await expect.poll(async () => {
+      try {
+        const res = await fetch('http://127.0.0.1:8787/health');
+        return res.ok;
+      } catch (err) {
+        return false;
+      }
+    }).toBeTruthy();
+
+    try {
+      for (const viewport of viewports) {
+        const errors = watchConsole(page);
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await clearState(page);
+        await page.reload();
+        await page.evaluate(() => {
+          document.getElementById('syncUrl').value = 'ws://127.0.0.1:8787';
+        });
+
+        const mobile = viewport.width <= 980;
+        if (mobile) {
+          await page.getByTestId('btn-session').click();
+          await page.getByTestId('btn-start-session-mobile').click();
+          await page.locator('#btnCloseSession').click();
+        } else {
+          await page.getByTestId('btn-start-session').click();
+          await expect(page.getByTestId('session-count')).toContainText('Rooms visited: 0');
+        }
+
+        await page.getByTestId('floor-main').click();
+        await page.getByTestId('room-K7').click();
+        await page.getByTestId('room-notes').fill('Party entered through the open doors.');
+        await page.locator('#drawerClose').click();
+        await page.getByTestId('room-K8').click();
+        await page.getByTestId('room-notes').fill('Gargoyles watch the hall.');
+        await page.locator('#drawerClose').click();
+        await page.getByTestId('floor-courtyard').click();
+        await page.getByTestId('room-K1').click();
+        await page.getByTestId('room-notes').fill('Rain on the flagstones.');
+        await page.locator('#drawerClose').click();
+
+        await page.getByTestId('btn-encounter').click();
+        await page.getByTestId('btn-roll-encounter').click();
+        await page.getByTestId('btn-close-encounter').click();
+
+        await expect.poll(async () => page.evaluate(() => window.RavenSession.visitedRoomIds(window.RAVEN_APP.getSession()).length)).toBe(3);
+        if (mobile) {
+          await page.getByTestId('btn-session').click();
+          await page.getByTestId('btn-end-session-mobile').click();
+        } else {
+          await page.getByTestId('btn-end-session').click();
+        }
+        await expect(page.getByTestId('recap-modal')).toBeVisible();
+        await expect(page.getByTestId('recap-visits')).toContainText('K7');
+        await expect(page.getByTestId('recap-visits')).toContainText('K8');
+        await expect(page.getByTestId('recap-visits')).toContainText('K1');
+        await expect(page.getByTestId('recap-note-K7')).toContainText('Party entered through the open doors.');
+        await expect(page.getByTestId('recap-encounters')).not.toContainText('No encounter rolls logged.');
+
+        fs.mkdirSync(ARTIFACTS, { recursive: true });
+        await page.screenshot({ path: path.join(ARTIFACTS, 'session_recap_modal_' + viewport.name + '.png') });
+
+        await page.getByTestId('btn-export-server').click();
+        await expect(page.getByTestId('export-status')).toContainText('latest-session.json');
+        await expect.poll(() => fs.existsSync(path.join(sessionsDir, 'latest-session.json'))).toBeTruthy();
+        await expect.poll(() => fs.existsSync(path.join(sessionsDir, 'latest-session.md'))).toBeTruthy();
+        const md = fs.readFileSync(path.join(sessionsDir, 'latest-session.md'), 'utf8');
+        expect(md).toContain('Chronological Rooms Visited');
+        expect(md).toContain('K7');
+        expect(md).toContain('Party entered through the open doors.');
+        expect(errors, errors.join('\n')).toEqual([]);
+        await page.locator('#btnCloseRecap').click();
+      }
+    } finally {
+      server.kill('SIGTERM');
+    }
   });
 });

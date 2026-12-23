@@ -5,21 +5,25 @@
   function createSync(options) {
     const role = options.role || 'dm';
     const onState = options.onState || function () {};
+    const onHandout = options.onHandout || function () {};
     const onStatus = options.onStatus || function () {};
     let bc = null;
     let ws = null;
     let room = options.room || '';
     let wsUrl = options.wsUrl || '';
 
+    function handleIncoming(msg) {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'state' && role === 'player') onState(msg.payload);
+      if ((msg.type === 'handout' || msg.type === 'handout-clear') && role === 'player') onHandout(msg);
+      if (msg.type === 'hello' && role === 'dm' && options.getState) {
+        publish(options.getState());
+      }
+    }
+
     try {
       bc = new BroadcastChannel(CHANNEL);
-      bc.onmessage = (ev) => {
-        const msg = ev.data || {};
-        if (msg.type === 'state' && role === 'player') onState(msg.payload);
-        if (msg.type === 'hello' && role === 'dm' && options.getState) {
-          bc.postMessage({ type: 'state', payload: options.getState() });
-        }
-      };
+      bc.onmessage = (ev) => handleIncoming(ev.data || {});
     } catch (err) {
       bc = null;
     }
@@ -43,6 +47,7 @@
         let msg;
         try { msg = JSON.parse(ev.data); } catch (e) { return; }
         if (msg.type === 'state' && role === 'player') onState(msg.payload);
+        if ((msg.type === 'handout' || msg.type === 'handout-clear') && role === 'player') onHandout(msg);
         if (msg.type === 'need-state' && role === 'dm' && options.getState) {
           ws.send(JSON.stringify({ type: 'state', room, payload: options.getState() }));
         }
@@ -52,18 +57,28 @@
       ws.addEventListener('error', () => onStatus('Sync error'));
     }
 
+    function publish(payload) {
+      if (bc) bc.postMessage({ type: 'state', payload });
+      if (ws && ws.readyState === 1) {
+        ws.send(JSON.stringify({ type: 'state', room, payload }));
+      }
+    }
+
+    function publishMessage(msg) {
+      if (bc) bc.postMessage(msg);
+      if (ws && ws.readyState === 1) {
+        ws.send(JSON.stringify(Object.assign({ room }, msg)));
+      }
+    }
+
     if (role === 'player') {
       if (bc) bc.postMessage({ type: 'hello' });
       connectWs();
     }
 
     return {
-      publish(payload) {
-        if (bc) bc.postMessage({ type: 'state', payload });
-        if (ws && ws.readyState === 1) {
-          ws.send(JSON.stringify({ type: 'state', room, payload }));
-        }
-      },
+      publish,
+      publishMessage,
       host(nextUrl, nextRoom) {
         wsUrl = nextUrl;
         room = nextRoom;

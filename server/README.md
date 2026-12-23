@@ -1,6 +1,6 @@
 # Castle Ravenloft sync server
 
-Lightweight WebSocket relay so a DM laptop can drive a player iPad.
+Lightweight WebSocket relay so a DM laptop can drive a player iPad. It also accepts session recap exports.
 
 ## Run
 
@@ -11,6 +11,16 @@ npm start
 ```
 
 The relay listens on `0.0.0.0:8787`. Health check: `http://127.0.0.1:8787`.
+
+## Session export
+
+`POST /api/session-export` accepts a JSON body `{ recap, markdown }` and writes:
+
+- `sessions/session-YYYY-MM-DD-<shortid>.json`
+- `sessions/latest-session.json`
+- `sessions/latest-session.md`
+
+CORS is enabled so the GitHub Pages DM view can post to a local or tunneled relay. The `sessions/` folder is gitignored so campaign logs stay off GitHub.
 
 ## Table setup
 
