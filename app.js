@@ -1,6 +1,7 @@
 (function () {
   const DATA = window.CASTLE_DATA;
   const MAPS = window.CASTLE_MAPS;
+  const CONNECTORS = window.CASTLE_CONNECTORS;
   const STORAGE_KEY = 'ravenloft-map-v1';
   const SAVE_PREFIX = 'RAVENMAP1:';
 
@@ -69,6 +70,7 @@
       rooms,
       secrets,
       pins,
+      connectors: CONNECTORS.defaultConnectorState(),
     };
   }
 
@@ -105,6 +107,13 @@
         base.pins[id] = Object.assign({}, base.pins[id], incoming.pins[id]);
       }
     });
+    Object.keys(base.connectors).forEach((id) => {
+      if (incoming.connectors && incoming.connectors[id]) {
+        base.connectors[id].discovered = !!incoming.connectors[id].discovered;
+        base.connectors[id].locked = !!incoming.connectors[id].locked;
+        base.connectors[id].explicit = !!incoming.connectors[id].explicit;
+      }
+    });
     return base;
   }
 
@@ -126,6 +135,12 @@
     DATA.PARTY_MEMBERS.forEach((name) => {
       pins[name] = { roomId: state.pins[name].roomId, enabled: !!state.pins[name].enabled };
     });
+    const connectors = {};
+    Object.keys(state.connectors).forEach((id) => {
+      if (state.connectors[id] && state.connectors[id].discovered) {
+        connectors[id] = { discovered: true, explicit: !!state.connectors[id].explicit };
+      }
+    });
     return {
       currentRoom: state.currentRoom,
       currentFloor: state.currentFloor,
@@ -134,6 +149,7 @@
       rooms,
       secrets,
       pins,
+      connectors,
     };
   }
 
@@ -160,6 +176,11 @@
       });
       state.pins.strahd.roomId = null;
     }
+    Object.keys(state.connectors).forEach((id) => {
+      const remote = payload.connectors && payload.connectors[id];
+      state.connectors[id].discovered = !!(remote && remote.discovered);
+      state.connectors[id].explicit = !!(remote && remote.explicit);
+    });
     persist();
     render();
     if (els.followDm && els.followDm.checked && state.currentRoom) panToRoom(state.currentRoom);
@@ -198,6 +219,92 @@
     return 'Hidden';
   }
 
+  function roomRevealed(id) {
+    const status = roomStatus(id);
+    return status === 'explored' || status === 'current';
+  }
+
+  function connectorState(id) {
+    if (!state.connectors[id]) state.connectors[id] = { discovered: false, locked: false, explicit: false };
+    return state.connectors[id];
+  }
+
+  function connectorDiscovered(id) {
+    return !!(state.connectors[id] && state.connectors[id].discovered);
+  }
+
+  function siblingNormal(connector) {
+    if (!connector || connector.kind !== 'secret') return false;
+    const normalId = CONNECTORS.connectorId(connector.a, connector.b, 'normal');
+    return !!CONNECTORS.BY_ID[normalId];
+  }
+
+  function playerCanSeeConnector(connector) {
+    if (!connectorDiscovered(connector.id)) return false;
+    if (connector.crossFloor) return false;
+    const aHidden = roomStatus(connector.a) === 'hidden';
+    const bHidden = roomStatus(connector.b) === 'hidden';
+    if (!aHidden && !bHidden) return true;
+    return !!connectorState(connector.id).explicit;
+  }
+
+  function syncSecretMarksFromConnector(connector, discovered) {
+    (connector.secretIds || []).forEach((secretId) => {
+      if (state.secrets[secretId]) state.secrets[secretId].revealed = !!discovered;
+    });
+  }
+
+  function setConnectorDiscovered(id, discovered, options) {
+    const connector = CONNECTORS.BY_ID[id];
+    if (!connector) return;
+    const st = connectorState(id);
+    st.discovered = !!discovered;
+    if (options && options.explicit) {
+      st.explicit = !!discovered;
+      st.locked = true;
+    }
+    if (connector.kind === 'secret') syncSecretMarksFromConnector(connector, st.discovered);
+  }
+
+  function toggleConnector(id) {
+    if (isPlayer) return;
+    const next = !connectorDiscovered(id);
+    setConnectorDiscovered(id, next, { explicit: true });
+    publish();
+    if (selectedRoom && !els.drawer.classList.contains('hidden')) openDrawer(selectedRoom);
+  }
+
+  function maybeAutoDiscoverForRoom(id) {
+    CONNECTORS.forRoom(id).forEach((connector) => {
+      if (connector.kind !== 'normal') return;
+      const st = connectorState(connector.id);
+      if (st.locked) return;
+      if (roomRevealed(connector.a) && roomRevealed(connector.b)) {
+        st.discovered = true;
+      }
+    });
+  }
+
+  function connectorTooltip(connector) {
+    const secret = connector.kind === 'secret';
+    const discovered = connectorDiscovered(connector.id);
+    const pair = connector.a + ' ↔ ' + connector.b;
+    if (isPlayer) {
+      return {
+        title: pair,
+        kicker: secret ? 'Discovered secret passage' : 'Passage',
+        lines: [],
+      };
+    }
+    const vis = discovered ? 'Visible to players' : 'Hidden from players';
+    const action = discovered ? 'Click to hide' : 'Click to reveal';
+    return {
+      title: pair + (secret ? ' (Secret)' : ''),
+      kicker: vis + ' — ' + action,
+      lines: [secret ? 'Secret door / passage' : 'Normal passage'],
+    };
+  }
+
   function logVisit(id, action) {
     if (isPlayer) return;
     const room = DATA.ROOM_BY_ID[id];
@@ -225,6 +332,7 @@
     state.pins.party.roomId = id;
     selectedRoom = id;
     logVisit(id, 'current');
+    maybeAutoDiscoverForRoom(id);
     publish();
   }
 
@@ -233,6 +341,7 @@
     if (state.currentRoom === id) state.currentRoom = null;
     state.rooms[id].status = 'explored';
     if (wasHidden) logVisit(id, 'explored');
+    maybeAutoDiscoverForRoom(id);
     publish();
   }
 
@@ -360,6 +469,8 @@
       drawRoom(svg, shape, room, isPlayer ? status : status, true);
     });
 
+    drawConnectors(svg, layout);
+
     if (!svg.dataset.bound) {
       svg.dataset.bound = '1';
       svg.addEventListener('click', (ev) => {
@@ -376,6 +487,13 @@
           ev.preventDefault();
           ev.stopPropagation();
           handlePinClick(pin, ev);
+          return;
+        }
+        const connectorNode = ev.target.closest('[data-connector-id]');
+        if (connectorNode) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          toggleConnector(connectorNode.getAttribute('data-connector-id'));
           return;
         }
         const target = ev.target.closest('[data-room-id]');
@@ -446,6 +564,73 @@
 
     drawPins(svg, layout);
     applyViewTransform();
+  }
+
+  function drawConnectors(svg, layout) {
+    const floorConnectors = CONNECTORS.forFloor(state.currentFloor).slice().sort((a, b) => {
+      if (a.kind === b.kind) return 0;
+      return a.kind === 'secret' ? 1 : -1;
+    });
+    floorConnectors.forEach((connector) => {
+      const discovered = connectorDiscovered(connector.id);
+      if (isPlayer && !playerCanSeeConnector(connector)) return;
+      const geos = CONNECTORS.geometriesFor(connector, layout, siblingNormal(connector));
+      geos.forEach((geo, idx) => {
+        const group = svgEl('g', {
+          class: 'connector ' + connector.kind + (discovered ? ' discovered' : ' hidden-connector'),
+          'data-connector-id': connector.id,
+          'data-connector-kind': connector.kind,
+          'data-discovered': discovered ? '1' : '0',
+          'data-testid': idx === 0 ? 'connector-' + connector.id : 'connector-' + connector.id + '-' + idx,
+        });
+        const hit = svgEl('path', {
+          d: geo.d,
+          class: 'connector-hit',
+          fill: 'none',
+        });
+        const line = svgEl('path', {
+          d: geo.d,
+          class: 'connector-line',
+          fill: 'none',
+        });
+        group.appendChild(hit);
+        group.appendChild(line);
+        const tickA = svgEl('circle', { cx: geo.start.x, cy: geo.start.y, r: 3.2, class: 'connector-node' });
+        const tickB = svgEl('circle', { cx: geo.end.x, cy: geo.end.y, r: 3.2, class: 'connector-node' });
+        group.appendChild(tickA);
+        group.appendChild(tickB);
+        const handle = svgEl('circle', {
+          cx: geo.mid.x,
+          cy: geo.mid.y,
+          r: connector.kind === 'secret' ? 9 : 7,
+          class: 'connector-handle',
+          'data-testid': idx === 0 ? 'connector-handle-' + connector.id : 'connector-handle-' + connector.id + '-' + idx,
+        });
+        group.appendChild(handle);
+        if (connector.kind === 'secret') {
+          const badge = svgEl('g', { class: 'connector-secret-badge' });
+          badge.appendChild(svgEl('circle', { cx: geo.mid.x, cy: geo.mid.y, r: 8, class: 'connector-secret-badge-bg' }));
+          const label = svgEl('text', {
+            x: geo.mid.x, y: geo.mid.y + 3.5, class: 'connector-secret-badge-text',
+            'data-testid': idx === 0 ? 'connector-badge-' + connector.id : 'connector-badge-' + connector.id + '-' + idx,
+          });
+          label.textContent = 'S';
+          badge.appendChild(label);
+          group.appendChild(badge);
+        } else if (discovered) {
+          group.appendChild(svgEl('circle', {
+            cx: geo.mid.x, cy: geo.mid.y, r: 3.4, class: 'connector-discovered-dot',
+          }));
+        }
+        if (!isPlayer) {
+          markInteractive(group, 'connector');
+          group.style.cursor = 'pointer';
+        } else {
+          markInteractive(group, 'connector');
+        }
+        svg.appendChild(group);
+      });
+    });
   }
 
   function drawRoom(svg, shape, room, status, interactive) {
@@ -615,6 +800,13 @@
         lines: room.stairs.map(publicStairLine),
       };
     }
+    if (kind === 'connector') {
+      const id = el.getAttribute('data-connector-id');
+      const connector = CONNECTORS.BY_ID[id];
+      if (!connector) return null;
+      if (isPlayer && !playerCanSeeConnector(connector)) return null;
+      return connectorTooltip(connector);
+    }
     if (kind === 'pin') {
       const pinType = el.getAttribute('data-pin-type');
       const pinName = el.getAttribute('data-pin-name') || 'Pin';
@@ -681,6 +873,8 @@
     document.getElementById('dmSecrets').textContent = room.dmSecrets;
     document.getElementById('roomNotes').value = state.rooms[id].notes || '';
 
+    renderConnectionList(id);
+
     const exits = document.getElementById('exitPills');
     exits.innerHTML = '';
     room.exits.forEach((exitId) => {
@@ -735,7 +929,11 @@
       btn.dataset.testid = 'toggle-' + item.id;
       btn.textContent = (revealed ? 'Hide' : verb) + ': ' + item.name;
       btn.addEventListener('click', () => {
-        state.secrets[item.id].revealed = !state.secrets[item.id].revealed;
+        const next = !state.secrets[item.id].revealed;
+        state.secrets[item.id].revealed = next;
+        CONNECTORS.bySecretId(item.id).forEach((connector) => {
+          setConnectorDiscovered(connector.id, next, { explicit: true });
+        });
         publish();
         openDrawer(selectedRoom);
       });
@@ -1185,9 +1383,77 @@
     }
   }
 
+  function renderConnectorLegend() {
+    const legend = document.getElementById('connectorLegend');
+    if (!legend) return;
+    legend.innerHTML = '';
+    const add = (kind, label) => {
+      const item = document.createElement('span');
+      item.className = 'legend-item ' + kind;
+      item.dataset.testid = 'legend-' + kind;
+      const swatch = document.createElement('span');
+      swatch.className = 'legend-swatch';
+      item.appendChild(swatch);
+      item.appendChild(document.createTextNode(label));
+      legend.appendChild(item);
+    };
+    add('normal', 'Passage');
+    const secretVisible = !isPlayer || CONNECTORS.ALL.some((c) => c.kind === 'secret' && playerCanSeeConnector(c));
+    if (secretVisible) add('secret', 'Secret');
+  }
+
+  function renderConnectionList(roomId) {
+    const wrap = document.getElementById('connectionList');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    const links = CONNECTORS.forRoom(roomId);
+    if (!links.length) {
+      wrap.textContent = 'None noted.';
+      return;
+    }
+    links.forEach((connector) => {
+      const otherId = connector.a === roomId ? connector.b : connector.a;
+      const other = DATA.ROOM_BY_ID[otherId];
+      const discovered = connectorDiscovered(connector.id);
+      const row = document.createElement('div');
+      row.className = 'connection-row ' + connector.kind + (discovered ? ' discovered' : '');
+      row.dataset.testid = 'connection-' + connector.id;
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'connection-pill ' + connector.kind;
+      pill.textContent = otherId + (other ? ' ' + other.name : '') + (connector.kind === 'secret' ? ' · Secret' : '') +
+        (connector.crossFloor ? ' · Other floor' : '');
+      pill.addEventListener('click', () => {
+        if (!other) return;
+        state.currentFloor = other.floor;
+        selectedRoom = other.id;
+        loadOverlay(other.floor).then(() => {
+          publish();
+          openDrawer(other.id);
+          panToRoom(other.id);
+        });
+      });
+      const eye = document.createElement('button');
+      eye.type = 'button';
+      eye.className = 'connection-eye';
+      eye.dataset.testid = 'toggle-connector-' + connector.id;
+      eye.title = discovered ? 'Hide connector from players' : 'Reveal connector to players';
+      eye.textContent = discovered ? 'Hide' : 'Reveal';
+      eye.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        toggleConnector(connector.id);
+      });
+      row.appendChild(pill);
+      row.appendChild(eye);
+      wrap.appendChild(row);
+    });
+  }
+
   function render() {
     renderFloors();
     renderMap();
+    renderConnectorLegend();
     renderPins();
     updateSessionUi();
     if (!isPlayer && selectedRoom && !els.drawer.classList.contains('hidden')) {
@@ -1620,6 +1886,8 @@
     jumpStair,
     playerPayload,
     tooltipPayload,
+    toggleConnector,
+    setConnectorDiscovered,
     battleUi: () => battleUi,
     recallSplitPin,
     reuniteAllPins,
