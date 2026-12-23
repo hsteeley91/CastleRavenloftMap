@@ -41,6 +41,7 @@
   let lightboxItems = [];
   let lightboxIndex = 0;
   let tooltip = null;
+  let battleUi = null;
 
   function defaultState() {
     const rooms = {};
@@ -429,6 +430,17 @@
       markInteractive(node, 'room');
       node.setAttribute('aria-label', room.id + ' ' + room.name);
     }
+    if (battleUi && battleUi.hasMap(room.id) && (!isPlayer || status !== 'hidden')) {
+      battleUi.decorateRoomNode(node, room.id);
+      const badge = svgEl('rect', {
+        x: (shape.shape === 'tower' ? shape.cx - shape.r + 4 : shape.x + 4),
+        y: (shape.shape === 'tower' ? shape.cy - shape.r + 4 : shape.y + 4),
+        width: 8, height: 8, rx: 1,
+        class: 'battle-map-badge',
+        'data-testid': 'battle-map-badge-' + room.id,
+      });
+      svg.appendChild(badge);
+    }
     if (interactive && !isPlayer) {
       node.style.cursor = 'pointer';
     }
@@ -502,9 +514,12 @@
         const lines = room.stairs
           .filter(() => status !== 'hidden')
           .map(publicStairLine);
+        const badges = [];
+        if (battleUi && battleUi.hasMap(id) && status !== 'hidden') badges.push('Battle Map');
         return {
           title: room.id + ' · ' + room.name,
           kicker: fogLabel(status),
+          badges,
           lines,
         };
       }
@@ -513,6 +528,7 @@
       if (notes.trim()) badges.push('Notes');
       if (room.secretDoors.length || room.traps.length) badges.push('Secrets/Traps');
       if (roomsWithImages.has(id)) badges.push('Images');
+      if (battleUi && battleUi.hasMap(id)) badges.push('Battle Map');
       const previewSource = notes.trim() || room.readAloud || '';
       const preview = previewSource.length > 140 ? previewSource.slice(0, 137) + '…' : previewSource;
       return {
@@ -630,6 +646,7 @@
 
     fillToggles('secretList', room.secretDoors, 'Reveal secret door');
     fillToggles('trapList', room.traps, 'Reveal trap');
+    if (battleUi) battleUi.fillPreview(id);
     renderRoomImages(id);
   }
 
@@ -1311,6 +1328,12 @@
     });
     tooltip.bind(els.viewport);
 
+    battleUi = window.RavenBattleMapUi.createUi({
+      isPlayer,
+      getSync: () => sync,
+      onStatus: (msg) => { if (els.syncStatus) els.syncStatus.textContent = msg; },
+    });
+
     setupPanZoom();
     if (!isPlayer) bindDm();
 
@@ -1325,6 +1348,7 @@
       getState: playerPayload,
       onState: applyRemote,
       onHandout: applyHandout,
+      onBattleMap: (msg) => { if (battleUi) battleUi.applyPlayerBattleMap(msg); },
       onStatus: (msg) => { if (els.syncStatus) els.syncStatus.textContent = msg; },
     });
 
@@ -1354,6 +1378,7 @@
     jumpStair,
     playerPayload,
     tooltipPayload,
+    battleUi: () => battleUi,
   };
 
   init();

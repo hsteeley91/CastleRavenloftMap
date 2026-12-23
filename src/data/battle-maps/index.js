@@ -1,0 +1,32 @@
+/* Battle-map registry. Later segments register onto RAVEN_BATTLE_MAP_SEGMENTS. */
+(function (global) {
+  const segments = [];
+  if (global.RAVEN_BATTLE_MAP_SEGMENT1) segments.push(global.RAVEN_BATTLE_MAP_SEGMENT1);
+
+  const maps = {};
+  segments.forEach((segment) => {
+    Object.keys(segment.maps || {}).forEach((id) => {
+      maps[id] = segment.maps[id];
+    });
+  });
+
+  function get(id) {
+    return maps[id] || null;
+  }
+
+  function has(id) {
+    return !!maps[id];
+  }
+
+  function ids() {
+    return Object.keys(maps);
+  }
+
+  global.RAVEN_BATTLE_MAPS = {
+    segments,
+    maps,
+    get,
+    has,
+    ids,
+  };
+})(window);
