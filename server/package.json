@@ -1,0 +1,13 @@
+{
+  "name": "castle-ravenloft-sync",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LAN/tunnel WebSocket relay for Castle Ravenloft Map",
+  "main": "sync-server.js",
+  "scripts": {
+    "start": "node sync-server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

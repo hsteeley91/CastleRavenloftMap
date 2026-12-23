@@ -1,0 +1,13 @@
+{
+  "name": "castle-ravenloft-map",
+  "private": true,
+  "description": "Castle Ravenloft DM/player map for Curse of Strahd table sessions",
+  "scripts": {
+    "serve": "python3 -m http.server 8080",
+    "sync": "node server/sync-server.js",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1"
+  }
+}
