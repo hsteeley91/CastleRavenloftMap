@@ -830,4 +830,135 @@ test.describe('Castle Ravenloft Map', () => {
       await context.close();
     }
   });
+
+  test('segment 3 battle maps render, toggle layers, and sync player-safe view', async ({ browser }) => {
+    test.setTimeout(300000);
+    const viewports = [
+      { name: 'desktop', width: 1366, height: 640 },
+      { name: 'ipad', width: 1024, height: 768 },
+    ];
+    const rooms = ['K25', 'K26', 'K27', 'K28', 'K29', 'K30', 'K31', 'K32', 'K33', 'K34'];
+    const showcase = new Set(['K25', 'K30', 'K31', 'K32']);
+    fs.mkdirSync(ARTIFACTS, { recursive: true });
+
+    for (const viewport of viewports) {
+      const context = await browser.newContext({ viewport, acceptDownloads: true });
+      const dm = await context.newPage();
+      const dmErrors = watchConsole(dm);
+      await dm.setViewportSize({ width: viewport.width, height: viewport.height });
+      await clearState(dm);
+      await dm.reload();
+      await dm.getByTestId('floor-court').click();
+
+      await expect(dm.getByTestId('battle-map-badge-K25')).toBeVisible();
+      await dm.getByTestId('room-K25').hover();
+      await expect(dm.getByTestId('map-tooltip')).toContainText('Battle Map');
+      if (viewport.name === 'desktop') {
+        await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_court_floor_badges_desktop.png') });
+      }
+
+      for (const roomId of rooms) {
+        await dm.getByTestId('room-' + roomId).click({ force: true });
+        await expect(dm.getByTestId('battle-map-card')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview-svg')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview-svg')).toHaveAttribute('data-room-id', roomId);
+        await expect(dm.getByTestId('battle-map-preview').getByTestId('battle-grid')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview').getByTestId('battle-compass')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview').getByTestId('battle-scale')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview-svg')).toHaveAttribute('data-cols', /.+/);
+        if (showcase.has(roomId)) {
+          await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_' + roomId.toLowerCase() + '_drawer_' + viewport.name + '.png') });
+        }
+
+        await dm.getByTestId('btn-open-battle-map').click();
+        const modal = dm.getByTestId('battle-map-modal');
+        const viewerSvg = modal.getByTestId('battle-map-svg');
+        await expect(modal).toBeVisible();
+        await expect(viewerSvg).toBeVisible();
+        await expect(viewerSvg).toHaveAttribute('data-layer', 'dm');
+        await expect(viewerSvg.getByTestId('battle-dm-layer')).toBeVisible();
+        await expect(viewerSvg.getByTestId('battle-grid')).toBeVisible();
+        await expect(viewerSvg.getByTestId('battle-compass')).toBeVisible();
+        await expect(viewerSvg.getByTestId('battle-scale')).toBeVisible();
+        await expect(viewerSvg).toContainText('25 ft');
+        await expect(viewerSvg).toContainText('1 sq = 5 ft');
+
+        if (roomId === 'K25') {
+          await expect(viewerSvg).toContainText('Secret Door → K13');
+          await expect(viewerSvg).toContainText('→ K26');
+        }
+        if (roomId === 'K30') {
+          await expect(viewerSvg).toContainText('Lief Lipsiege');
+          await expect(viewerSvg).toContainText('Hollow Book Key');
+        }
+        if (roomId === 'K31') {
+          await expect(viewerSvg).toContainText('Lever Up = Trigger');
+          await expect(viewerSvg).toContainText('K31b Shaft');
+        }
+        if (roomId === 'K32') {
+          await expect(viewerSvg).toContainText('Helga Ruvak');
+        }
+
+        if (showcase.has(roomId)) {
+          await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_' + roomId.toLowerCase() + '_svg.png') });
+          await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_' + roomId.toLowerCase() + '_viewer_dm_' + viewport.name + '.png') });
+        }
+
+        await dm.getByTestId('btn-battle-layer-player').click();
+        await expect(viewerSvg).toHaveAttribute('data-layer', 'player');
+        await expect(viewerSvg.getByTestId('battle-dm-layer')).toBeHidden();
+        await expect(viewerSvg).not.toContainText('Secret Door → K13');
+        await expect(viewerSvg).not.toContainText('Lief Lipsiege');
+        await expect(viewerSvg).not.toContainText('Helga Ruvak');
+        await expect(viewerSvg).not.toContainText('Lever Up = Trigger');
+        await expect(viewerSvg).not.toContainText('2 Strahd Zombies');
+        await expect(viewerSvg).not.toContainText('→ K26');
+        if (showcase.has(roomId)) {
+          await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_' + roomId.toLowerCase() + '_viewer_player_' + viewport.name + '.png') });
+        }
+
+        await dm.getByTestId('btn-battle-grid').click();
+        await expect(viewerSvg).toHaveAttribute('data-grid', 'off');
+        await dm.getByTestId('btn-battle-grid').click();
+        await expect(viewerSvg).toHaveAttribute('data-grid', 'on');
+
+        if (roomId === 'K30') {
+          const downloadPromise = dm.waitForEvent('download');
+          await dm.getByTestId('btn-download-battle-svg').click();
+          const download = await downloadPromise;
+          expect(download.suggestedFilename().toLowerCase()).toContain('k30');
+        }
+
+        await dm.getByTestId('btn-battle-layer-dm').click();
+        await dm.getByTestId('btn-close-battle-map').click();
+        await expect(dm.getByTestId('battle-map-modal')).toBeHidden();
+        await dm.locator('#drawerClose').click();
+      }
+
+      const player = await context.newPage();
+      const playerErrors = watchConsole(player);
+      await player.setViewportSize({ width: viewport.width, height: viewport.height });
+      await player.goto('/?mode=player');
+      await expect(player.getByTestId('castle-map')).toBeVisible();
+
+      await dm.getByTestId('room-K25').click({ force: true });
+      await expect(dm.getByTestId('battle-map-card')).toBeVisible();
+      await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_court_floor_drawer_' + viewport.name + '.png') });
+      await dm.getByTestId('btn-open-battle-map').click();
+      await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_court_floor_viewer_' + viewport.name + '.png') });
+      await dm.getByTestId('btn-show-battle-map').click();
+      await expect(player.getByTestId('player-battle-map-modal')).toBeVisible();
+      await expect(player.getByTestId('player-battle-map-svg')).toBeVisible();
+      await expect(player.getByTestId('player-battle-map-svg')).toHaveAttribute('data-layer', 'player');
+      await expect(player.getByTestId('player-battle-map-host')).not.toContainText('Secret Door → K13');
+      await expect(player.getByTestId('player-battle-map-host')).not.toContainText('Tarokka treasure');
+      await expect(player.getByTestId('player-battle-map-host')).not.toContainText('→ K26');
+      await expect(player.getByTestId('player-battle-map-host')).not.toContainText('→ K19');
+      await player.screenshot({ path: path.join(ARTIFACTS, 'battle_map_k25_player_sync_' + viewport.name + '.png') });
+
+      expect(dmErrors, dmErrors.join('\n')).toEqual([]);
+      expect(playerErrors, playerErrors.join('\n')).toEqual([]);
+      await context.close();
+    }
+  });
 });

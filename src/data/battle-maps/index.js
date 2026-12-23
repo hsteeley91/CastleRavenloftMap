@@ -3,6 +3,7 @@
   const segments = [];
   if (global.RAVEN_BATTLE_MAP_SEGMENT1) segments.push(global.RAVEN_BATTLE_MAP_SEGMENT1);
   if (global.RAVEN_BATTLE_MAP_SEGMENT2) segments.push(global.RAVEN_BATTLE_MAP_SEGMENT2);
+  if (global.RAVEN_BATTLE_MAP_SEGMENT3) segments.push(global.RAVEN_BATTLE_MAP_SEGMENT3);
 
   const maps = {};
   segments.forEach((segment) => {
