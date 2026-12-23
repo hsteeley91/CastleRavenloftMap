@@ -23,13 +23,24 @@
     syncStatus: document.getElementById('syncStatus'),
     hostModal: document.getElementById('hostModal'),
     encounterModal: document.getElementById('encounterModal'),
+    overlayModal: document.getElementById('overlayModal'),
+    sessionModal: document.getElementById('sessionModal'),
+    recapModal: document.getElementById('recapModal'),
+    lightbox: document.getElementById('lightbox'),
+    handoutModal: document.getElementById('handoutModal'),
   };
 
   const view = { x: 0, y: 0, scale: 1 };
   let selectedRoom = null;
   let placingPin = 'party';
   let state = loadState();
+  let session = window.RavenSession.load();
   let sync = null;
+  let roomsWithImages = new Set();
+  let overlayCache = {};
+  let lightboxItems = [];
+  let lightboxIndex = 0;
+  let tooltip = null;
 
   function defaultState() {
     const rooms = {};
@@ -147,6 +158,19 @@
     if (els.followDm && els.followDm.checked && state.currentRoom) panToRoom(state.currentRoom);
   }
 
+  function applyHandout(msg) {
+    if (!isPlayer) return;
+    if (!msg || msg.type === 'handout-clear') {
+      els.handoutModal.classList.add('hidden');
+      return;
+    }
+    const payload = msg.payload || {};
+    if (!payload.dataUrl) return;
+    document.getElementById('handoutImage').src = payload.dataUrl;
+    document.getElementById('handoutCaption').textContent = payload.caption || '';
+    els.handoutModal.classList.remove('hidden');
+  }
+
   function publish() {
     persist();
     if (!isPlayer && sync) sync.publish(playerPayload());
@@ -161,6 +185,27 @@
     return (state.rooms[id] && state.rooms[id].status) || 'hidden';
   }
 
+  function fogLabel(status) {
+    if (status === 'current') return 'Current';
+    if (status === 'explored') return 'Explored';
+    return 'Hidden';
+  }
+
+  function logVisit(id, action) {
+    if (isPlayer) return;
+    const room = DATA.ROOM_BY_ID[id];
+    if (!room) return;
+    const floor = floorById(room.floor);
+    session = window.RavenSession.logVisit(session, state.rooms, {
+      roomId: room.id,
+      roomName: room.name,
+      floorId: room.floor,
+      floorName: floor.name,
+      action,
+    });
+    updateSessionUi();
+  }
+
   function setCurrent(id) {
     const room = DATA.ROOM_BY_ID[id];
     if (!room) return;
@@ -172,12 +217,15 @@
     state.currentFloor = room.floor;
     state.pins.party.roomId = id;
     selectedRoom = id;
+    logVisit(id, 'current');
     publish();
   }
 
   function setExplored(id) {
+    const wasHidden = roomStatus(id) === 'hidden';
     if (state.currentRoom === id) state.currentRoom = null;
     state.rooms[id].status = 'explored';
+    if (wasHidden) logVisit(id, 'explored');
     publish();
   }
 
@@ -203,14 +251,18 @@
     state.currentFloor = stair.destFloor || dest.floor;
     resetView();
     selectedRoom = dest.id;
-    if (!isPlayer) {
-      if (roomStatus(dest.id) === 'hidden') state.rooms[dest.id].status = 'explored';
-      setCurrent(dest.id);
-      openDrawer(dest.id);
-    } else {
-      render();
-      panToRoom(dest.id);
-    }
+    const afterFloor = () => {
+      if (!isPlayer) {
+        if (roomStatus(dest.id) === 'hidden') state.rooms[dest.id].status = 'explored';
+        setCurrent(dest.id);
+        openDrawer(dest.id);
+      } else {
+        render();
+        panToRoom(dest.id);
+      }
+    };
+    if (!isPlayer) loadOverlay(state.currentFloor).then(afterFloor);
+    else afterFloor();
   }
 
   function renderFloors() {
@@ -226,8 +278,12 @@
       btn.addEventListener('click', () => {
         state.currentFloor = floor.id;
         resetView();
-        if (!isPlayer) publish();
-        else render();
+        const done = () => {
+          if (!isPlayer) publish();
+          else render();
+        };
+        if (!isPlayer) loadOverlay(floor.id).then(done);
+        else done();
       });
       els.floorNav.appendChild(btn);
     });
@@ -246,6 +302,30 @@
     return node;
   }
 
+  function drawOverlay(svg) {
+    if (isPlayer) return;
+    const overlay = overlayCache[state.currentFloor];
+    if (!overlay || !overlay.url || overlay.visible === false) return;
+    const image = svgEl('image', {
+      href: overlay.url,
+      x: Number(overlay.offsetX) || 0,
+      y: Number(overlay.offsetY) || 0,
+      width: 1100 * (Number(overlay.scale) || 1),
+      height: 740 * (Number(overlay.scale) || 1),
+      opacity: String((Number(overlay.opacity) || 0) / 100),
+      class: 'floor-overlay-image',
+      'data-testid': 'floor-overlay',
+      preserveAspectRatio: 'none',
+    });
+    image.setAttributeNS('http://www.w3.org/1999/xlink', 'href', overlay.url);
+    svg.appendChild(image);
+  }
+
+  function markInteractive(node, kind) {
+    node.setAttribute('data-tooltip-kind', kind);
+    node.setAttribute('tabindex', '0');
+  }
+
   function renderMap() {
     const layout = MAPS.LAYOUTS[state.currentFloor];
     const svg = els.map;
@@ -254,6 +334,7 @@
 
     const bg = svgEl('rect', { x: 0, y: 0, width: 1100, height: 740, fill: '#1a1410' });
     svg.appendChild(bg);
+    drawOverlay(svg);
     if (layout.walls) {
       svg.appendChild(svgEl('path', {
         d: layout.walls, fill: 'none', stroke: '#6a5640', 'stroke-width': 10, 'stroke-linejoin': 'round',
@@ -320,7 +401,11 @@
         const badge = svgEl('circle', {
           cx: c.x + 22, cy: c.y + 16, r: 8, fill: '#3d5a40', stroke: '#d7e8c8',
           class: 'stair-badge',
+          'data-room-id': room.id,
+          'data-stair-room': room.id,
+          'data-testid': 'stair-badge-' + room.id,
         });
+        markInteractive(badge, 'stair');
         svg.appendChild(badge);
       }
     });
@@ -340,6 +425,10 @@
     node.setAttribute('data-room-id', room.id);
     node.setAttribute('data-testid', 'room-' + room.id);
     node.setAttribute('data-status', status === 'fogged' ? 'hidden' : status);
+    if (interactive) {
+      markInteractive(node, 'room');
+      node.setAttribute('aria-label', room.id + ' ' + room.name);
+    }
     if (interactive && !isPlayer) {
       node.style.cursor = 'pointer';
     }
@@ -361,7 +450,7 @@
   }
 
   function drawPins(svg, layout) {
-    const place = (roomId, cls, testid, label) => {
+    const place = (roomId, cls, testid, label, pinType, pinName) => {
       if (!roomId) return;
       const room = DATA.ROOM_BY_ID[roomId];
       if (!room || room.floor !== state.currentFloor) return;
@@ -369,7 +458,14 @@
       const shape = layout.rooms.find((r) => r.id === roomId);
       if (!shape) return;
       const c = MAPS.centerOf(shape);
-      const pin = svgEl('circle', { cx: c.x, cy: c.y + 26, r: 7, class: cls, 'data-testid': testid });
+      const pin = svgEl('circle', {
+        cx: c.x, cy: c.y + 26, r: 7, class: cls,
+        'data-testid': testid,
+        'data-pin-type': pinType,
+        'data-pin-name': pinName,
+        'data-room-id': roomId,
+      });
+      markInteractive(pin, 'pin');
       svg.appendChild(pin);
       if (label) {
         const t = svgEl('text', { x: c.x + 12, y: c.y + 30, fill: '#f4ead7', 'font-size': 10 });
@@ -377,11 +473,81 @@
         svg.appendChild(t);
       }
     };
-    place(state.pins.party.roomId, 'pin-party', 'party-pin', 'Party');
+    place(state.pins.party.roomId, 'pin-party', 'party-pin', 'Party', 'party', 'Party');
     DATA.PARTY_MEMBERS.forEach((name) => {
-      if (state.pins[name].enabled) place(state.pins[name].roomId, 'pin-member', 'pin-' + name, name);
+      if (state.pins[name].enabled) place(state.pins[name].roomId, 'pin-member', 'pin-' + name, name, 'member', name);
     });
-    if (!isPlayer) place(state.pins.strahd.roomId, 'pin-strahd', 'strahd-pin', 'Strahd');
+    if (!isPlayer) place(state.pins.strahd.roomId, 'pin-strahd', 'strahd-pin', 'Strahd', 'strahd', 'Strahd');
+  }
+
+  function publicStairLine(stair) {
+    const dest = DATA.ROOM_BY_ID[stair.destRoom];
+    const floor = dest ? floorById(dest.floor) : floorById(stair.destFloor);
+    if (!dest) return stair.label;
+    if (isPlayer && roomStatus(dest.id) === 'hidden') {
+      return (floor ? floor.name : stair.destFloor) + ' stair';
+    }
+    return stair.label + ' → ' + dest.id + ' ' + dest.name;
+  }
+
+  function tooltipPayload(el) {
+    const kind = el.getAttribute('data-tooltip-kind');
+    if (kind === 'room') {
+      const id = el.getAttribute('data-room-id');
+      const room = DATA.ROOM_BY_ID[id];
+      if (!room) return null;
+      const status = roomStatus(id);
+      if (isPlayer && status === 'hidden') return null;
+      if (isPlayer) {
+        const lines = room.stairs
+          .filter(() => status !== 'hidden')
+          .map(publicStairLine);
+        return {
+          title: room.id + ' · ' + room.name,
+          kicker: fogLabel(status),
+          lines,
+        };
+      }
+      const badges = [];
+      const notes = (state.rooms[id] && state.rooms[id].notes) || '';
+      if (notes.trim()) badges.push('Notes');
+      if (room.secretDoors.length || room.traps.length) badges.push('Secrets/Traps');
+      if (roomsWithImages.has(id)) badges.push('Images');
+      const previewSource = notes.trim() || room.readAloud || '';
+      const preview = previewSource.length > 140 ? previewSource.slice(0, 137) + '…' : previewSource;
+      return {
+        title: room.id + ' · ' + room.name,
+        kicker: fogLabel(status),
+        badges,
+        preview,
+      };
+    }
+    if (kind === 'stair') {
+      const id = el.getAttribute('data-stair-room') || el.getAttribute('data-room-id');
+      const room = DATA.ROOM_BY_ID[id];
+      if (!room) return null;
+      if (isPlayer && roomStatus(id) === 'hidden') return null;
+      return {
+        title: room.id + ' stairs',
+        kicker: isPlayer ? room.name : fogLabel(roomStatus(id)),
+        lines: room.stairs.map(publicStairLine),
+      };
+    }
+    if (kind === 'pin') {
+      const pinType = el.getAttribute('data-pin-type');
+      const pinName = el.getAttribute('data-pin-name') || 'Pin';
+      const roomId = el.getAttribute('data-room-id');
+      if (isPlayer && pinType === 'strahd') return null;
+      if (isPlayer && roomStatus(roomId) === 'hidden') return null;
+      const room = DATA.ROOM_BY_ID[roomId];
+      const typeLabel = pinType === 'strahd' ? 'DM-only Strahd pin' : pinType === 'party' ? 'Party pin' : 'Party member pin';
+      return {
+        title: pinName,
+        kicker: typeLabel,
+        lines: room ? [room.id + ' · ' + room.name] : [],
+      };
+    }
+    return null;
   }
 
   function currentViewBox() {
@@ -440,9 +606,11 @@
         if (!dest) return;
         state.currentFloor = dest.floor;
         selectedRoom = dest.id;
-        publish();
-        openDrawer(dest.id);
-        panToRoom(dest.id);
+        loadOverlay(dest.floor).then(() => {
+          publish();
+          openDrawer(dest.id);
+          panToRoom(dest.id);
+        });
       });
       exits.appendChild(btn);
     });
@@ -462,6 +630,7 @@
 
     fillToggles('secretList', room.secretDoors, 'Reveal secret door');
     fillToggles('trapList', room.traps, 'Reveal trap');
+    renderRoomImages(id);
   }
 
   function fillToggles(elId, items, verb) {
@@ -484,6 +653,139 @@
       });
       wrap.appendChild(btn);
     });
+  }
+
+  async function refreshImageIndex() {
+    try {
+      roomsWithImages = await window.RavenReferences.listRoomsWithImages();
+    } catch (err) {
+      roomsWithImages = new Set();
+    }
+  }
+
+  async function renderRoomImages(roomId) {
+    const wrap = document.getElementById('roomImageThumbs');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    let images = [];
+    try {
+      images = await window.RavenReferences.listRoomImages(roomId);
+    } catch (err) {
+      wrap.textContent = 'IndexedDB unavailable.';
+      return;
+    }
+    lightboxItems = images;
+    images.forEach((image, idx) => {
+      const card = document.createElement('div');
+      card.className = 'ref-thumb';
+      card.dataset.testid = 'room-thumb-' + image.id;
+      const img = document.createElement('img');
+      img.src = image.url;
+      img.alt = image.caption || ('Reference for ' + roomId);
+      img.addEventListener('click', () => openLightbox(idx));
+      const caption = document.createElement('input');
+      caption.type = 'text';
+      caption.placeholder = 'Caption';
+      caption.value = image.caption || '';
+      caption.dataset.testid = 'caption-' + image.id;
+      caption.addEventListener('change', async () => {
+        await window.RavenReferences.updateRoomImage(image.id, { caption: caption.value });
+      });
+      const actions = document.createElement('div');
+      actions.className = 'thumb-actions';
+      const showBtn = document.createElement('button');
+      showBtn.type = 'button';
+      showBtn.textContent = 'Show to Players';
+      showBtn.dataset.testid = 'show-handout-' + image.id;
+      showBtn.addEventListener('click', () => showHandout(image));
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.textContent = 'Delete';
+      delBtn.dataset.testid = 'delete-image-' + image.id;
+      delBtn.addEventListener('click', async () => {
+        await window.RavenReferences.deleteRoomImage(image.id);
+        await refreshImageIndex();
+        renderRoomImages(roomId);
+      });
+      actions.appendChild(showBtn);
+      actions.appendChild(delBtn);
+      card.appendChild(img);
+      card.appendChild(caption);
+      card.appendChild(actions);
+      wrap.appendChild(card);
+    });
+  }
+
+  async function addRoomFiles(fileList) {
+    if (!selectedRoom || !fileList || !fileList.length) return;
+    const files = Array.from(fileList).filter((file) => file && file.type && file.type.startsWith('image/'));
+    for (const file of files) {
+      await window.RavenReferences.addRoomImage(selectedRoom, file, '');
+    }
+    await refreshImageIndex();
+    await renderRoomImages(selectedRoom);
+  }
+
+  function openLightbox(index) {
+    if (!lightboxItems.length) return;
+    lightboxIndex = index;
+    const item = lightboxItems[lightboxIndex];
+    document.getElementById('lightboxImage').src = item.url;
+    document.getElementById('lightboxCaption').textContent = item.caption || '';
+    els.lightbox.classList.remove('hidden');
+  }
+
+  async function showHandout(image) {
+    try {
+      const dataUrl = await window.RavenReferences.compressForHandout(image.blob);
+      if (sync) {
+        sync.publishMessage({
+          type: 'handout',
+          payload: {
+            roomId: image.roomId,
+            caption: image.caption || '',
+            dataUrl,
+            shownAt: new Date().toISOString(),
+          },
+        });
+      }
+      els.syncStatus.textContent = 'Handout sent to player view';
+    } catch (err) {
+      els.syncStatus.textContent = 'Could not send handout';
+    }
+  }
+
+  async function loadOverlay(floorId) {
+    try {
+      overlayCache[floorId] = await window.RavenReferences.getOverlay(floorId);
+    } catch (err) {
+      overlayCache[floorId] = window.RavenReferences.defaultOverlay(floorId);
+    }
+    return overlayCache[floorId];
+  }
+
+  function fillOverlayControls(overlay) {
+    document.getElementById('overlayVisible').checked = overlay.visible !== false;
+    document.getElementById('overlayOpacity').value = String(overlay.opacity == null ? 45 : overlay.opacity);
+    document.getElementById('overlayScale').value = String(Math.round((overlay.scale || 1) * 100));
+    document.getElementById('overlayX').value = String(overlay.offsetX || 0);
+    document.getElementById('overlayY').value = String(overlay.offsetY || 0);
+    document.getElementById('overlayOpacityVal').textContent = (overlay.opacity == null ? 45 : overlay.opacity) + '%';
+    document.getElementById('overlayScaleVal').textContent = Number(overlay.scale || 1).toFixed(2);
+    document.getElementById('overlayXVal').textContent = String(overlay.offsetX || 0);
+    document.getElementById('overlayYVal').textContent = String(overlay.offsetY || 0);
+  }
+
+  async function openOverlayModal() {
+    const overlay = await loadOverlay(state.currentFloor);
+    fillOverlayControls(overlay);
+    els.overlayModal.classList.remove('hidden');
+  }
+
+  async function persistOverlayPatch(patch) {
+    overlayCache[state.currentFloor] = await window.RavenReferences.saveOverlay(state.currentFloor, patch);
+    fillOverlayControls(overlayCache[state.currentFloor]);
+    renderMap();
   }
 
   function renderPins() {
@@ -515,10 +817,134 @@
     publish();
   }
 
+  function updateSessionUi() {
+    if (isPlayer) return;
+    const count = window.RavenSession.visitedRoomIds(session).length;
+    const meta = session.active
+      ? ((session.autoStarted ? 'Auto-started · ' : 'Active · ') + (session.title || window.RavenSession.defaultTitle()))
+      : (session.endedAt ? 'Ended · ' + (session.title || '') : 'No active session');
+    const titleValue = session.title || window.RavenSession.defaultTitle();
+    const titleEl = document.getElementById('sessionTitle');
+    const titleMobile = document.getElementById('sessionTitleMobile');
+    if (titleEl && document.activeElement !== titleEl) titleEl.value = titleValue;
+    if (titleMobile && document.activeElement !== titleMobile) titleMobile.value = titleValue;
+    const setText = (id, text) => {
+      const node = document.getElementById(id);
+      if (node) node.textContent = text;
+    };
+    setText('sessionMeta', meta);
+    setText('sessionMetaMobile', meta);
+    setText('sessionCount', 'Rooms visited: ' + count);
+    setText('sessionCountMobile', 'Rooms visited: ' + count);
+  }
+
+  function currentRecap() {
+    return window.RavenSession.buildRecap(session, state.rooms, DATA.ROOM_BY_ID, DATA.FLOORS);
+  }
+
+  function renderRecap() {
+    const recap = currentRecap();
+    const body = document.getElementById('recapBody');
+    body.innerHTML = '';
+    const heading = document.createElement('p');
+    heading.textContent = recap.title + ' · ' + recap.date + ' · ' + recap.roomsVisitedCount + ' rooms';
+    body.appendChild(heading);
+
+    const visitHead = document.createElement('h3');
+    visitHead.textContent = 'Chronological Rooms Visited';
+    body.appendChild(visitHead);
+    const visitList = document.createElement('ol');
+    visitList.dataset.testid = 'recap-visits';
+    recap.visits.forEach((visit) => {
+      const li = document.createElement('li');
+      li.textContent = window.RavenSession.formatTime(visit.timestamp) + ' · ' + visit.roomId + ' ' +
+        visit.roomName + ' (' + visit.floorName + ') — ' + visit.action;
+      visitList.appendChild(li);
+    });
+    if (!recap.visits.length) {
+      const li = document.createElement('li');
+      li.textContent = 'No rooms logged.';
+      visitList.appendChild(li);
+    }
+    body.appendChild(visitList);
+
+    const notesHead = document.createElement('h3');
+    notesHead.textContent = 'Room-by-Room DM Notes';
+    body.appendChild(notesHead);
+    recap.roomNotes.forEach((row) => {
+      const block = document.createElement('div');
+      block.className = 'recap-note' + (row.editedDuringSession ? ' edited' : '');
+      block.dataset.testid = 'recap-note-' + row.roomId;
+      const title = document.createElement('strong');
+      title.textContent = row.roomId + ' ' + row.roomName + (row.editedDuringSession ? ' (edited this session)' : '');
+      const notes = document.createElement('p');
+      notes.textContent = row.notes || 'No notes.';
+      block.appendChild(title);
+      block.appendChild(notes);
+      body.appendChild(block);
+    });
+
+    const encHead = document.createElement('h3');
+    encHead.textContent = 'Encounters Rolled';
+    body.appendChild(encHead);
+    const encList = document.createElement('ul');
+    encList.dataset.testid = 'recap-encounters';
+    recap.encounters.forEach((enc) => {
+      const li = document.createElement('li');
+      li.textContent = window.RavenSession.formatTime(enc.timestamp) + ' · ' + enc.text;
+      encList.appendChild(li);
+    });
+    if (!recap.encounters.length) {
+      const li = document.createElement('li');
+      li.textContent = 'No encounter rolls logged.';
+      encList.appendChild(li);
+    }
+    body.appendChild(encList);
+  }
+
+  function openRecap() {
+    renderRecap();
+    document.getElementById('exportStatus').textContent = '';
+    els.recapModal.classList.remove('hidden');
+    els.sessionModal.classList.add('hidden');
+  }
+
+  function startSessionFromUi() {
+    const title = (document.getElementById('sessionTitle').value || document.getElementById('sessionTitleMobile').value || '').trim();
+    session = window.RavenSession.start(session, title, state.rooms);
+    updateSessionUi();
+  }
+
+  function endSessionFromUi() {
+    session = window.RavenSession.end(session);
+    updateSessionUi();
+    openRecap();
+  }
+
+  async function exportToServer() {
+    const recap = currentRecap();
+    const markdown = window.RavenSession.toMarkdown(recap);
+    const base = window.RavenSession.exportBaseUrl(document.getElementById('syncUrl').value);
+    const status = document.getElementById('exportStatus');
+    try {
+      const res = await fetch(base + '/api/session-export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recap, markdown }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error((data && data.error) || 'Export failed');
+      status.textContent = 'Saved ' + data.files.latestJson + ' and ' + data.files.latestMarkdown;
+    } catch (err) {
+      status.textContent = 'Sync server unavailable. Use Download JSON or Markdown instead.';
+    }
+  }
+
   function render() {
     renderFloors();
     renderMap();
     renderPins();
+    updateSessionUi();
     if (!isPlayer && selectedRoom && !els.drawer.classList.contains('hidden')) {
       document.getElementById('drawerStatus').textContent = roomStatus(selectedRoom);
     }
@@ -548,6 +974,7 @@
       lastX = ev.clientX;
       lastY = ev.clientY;
       applyViewTransform();
+      if (tooltip) tooltip.hide();
     });
     window.addEventListener('pointerup', () => { dragging = false; });
     els.viewport.addEventListener('wheel', (ev) => {
@@ -616,6 +1043,119 @@
     els.syncStatus.textContent = 'Hosting room ' + code;
   }
 
+  function bindReferenceUi() {
+    document.getElementById('btnOverlay').addEventListener('click', openOverlayModal);
+    document.getElementById('btnCloseOverlay').addEventListener('click', () => els.overlayModal.classList.add('hidden'));
+    document.getElementById('overlayInput').addEventListener('change', async (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      overlayCache[state.currentFloor] = await window.RavenReferences.setOverlayImage(state.currentFloor, file);
+      fillOverlayControls(overlayCache[state.currentFloor]);
+      renderMap();
+    });
+    document.getElementById('overlayVisible').addEventListener('change', (ev) => {
+      persistOverlayPatch({ visible: ev.target.checked });
+    });
+    document.getElementById('overlayOpacity').addEventListener('input', (ev) => {
+      persistOverlayPatch({ opacity: Number(ev.target.value) });
+    });
+    document.getElementById('overlayScale').addEventListener('input', (ev) => {
+      persistOverlayPatch({ scale: Number(ev.target.value) / 100 });
+    });
+    document.getElementById('overlayX').addEventListener('input', (ev) => {
+      persistOverlayPatch({ offsetX: Number(ev.target.value) });
+    });
+    document.getElementById('overlayY').addEventListener('input', (ev) => {
+      persistOverlayPatch({ offsetY: Number(ev.target.value) });
+    });
+    document.getElementById('btnOverlayReset').addEventListener('click', () => {
+      persistOverlayPatch({ visible: true, opacity: 45, scale: 1, offsetX: 0, offsetY: 0 });
+    });
+    document.getElementById('btnOverlayRemove').addEventListener('click', async () => {
+      overlayCache[state.currentFloor] = await window.RavenReferences.removeOverlay(state.currentFloor);
+      fillOverlayControls(overlayCache[state.currentFloor]);
+      document.getElementById('overlayInput').value = '';
+      renderMap();
+    });
+
+    const drop = document.getElementById('roomImageDrop');
+    const input = document.getElementById('roomImageInput');
+    input.addEventListener('change', () => addRoomFiles(input.files));
+    drop.addEventListener('dragover', (ev) => { ev.preventDefault(); });
+    drop.addEventListener('drop', (ev) => {
+      ev.preventDefault();
+      addRoomFiles(ev.dataTransfer && ev.dataTransfer.files);
+    });
+    document.addEventListener('paste', (ev) => {
+      if (isPlayer || els.drawer.classList.contains('hidden')) return;
+      const items = ev.clipboardData && ev.clipboardData.items;
+      if (!items) return;
+      const files = [];
+      Array.from(items).forEach((item) => {
+        if (item.type && item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) files.push(file);
+        }
+      });
+      if (files.length) addRoomFiles(files);
+    });
+    document.getElementById('lightboxClose').addEventListener('click', () => els.lightbox.classList.add('hidden'));
+    els.lightbox.addEventListener('click', (ev) => {
+      if (ev.target === els.lightbox) els.lightbox.classList.add('hidden');
+    });
+  }
+
+  function bindSessionUi() {
+    document.getElementById('btnSession').addEventListener('click', () => {
+      updateSessionUi();
+      els.sessionModal.classList.remove('hidden');
+    });
+    document.getElementById('btnCloseSession').addEventListener('click', () => els.sessionModal.classList.add('hidden'));
+    document.getElementById('btnStartSession').addEventListener('click', startSessionFromUi);
+    document.getElementById('btnEndSession').addEventListener('click', endSessionFromUi);
+    document.getElementById('btnOpenRecap').addEventListener('click', openRecap);
+    document.getElementById('btnStartSessionMobile').addEventListener('click', startSessionFromUi);
+    document.getElementById('btnEndSessionMobile').addEventListener('click', endSessionFromUi);
+    document.getElementById('btnOpenRecapMobile').addEventListener('click', openRecap);
+    document.getElementById('sessionTitle').addEventListener('change', (ev) => {
+      session.title = ev.target.value.trim() || window.RavenSession.defaultTitle();
+      window.RavenSession.save(session);
+      updateSessionUi();
+    });
+    document.getElementById('sessionTitleMobile').addEventListener('change', (ev) => {
+      session.title = ev.target.value.trim() || window.RavenSession.defaultTitle();
+      window.RavenSession.save(session);
+      updateSessionUi();
+    });
+    document.getElementById('btnCloseRecap').addEventListener('click', () => els.recapModal.classList.add('hidden'));
+    document.getElementById('btnExportServer').addEventListener('click', exportToServer);
+    document.getElementById('btnCopyMarkdown').addEventListener('click', async () => {
+      const markdown = window.RavenSession.toMarkdown(currentRecap());
+      try {
+        await navigator.clipboard.writeText(markdown);
+        document.getElementById('exportStatus').textContent = 'Markdown copied for Google Docs.';
+      } catch (err) {
+        document.getElementById('exportStatus').textContent = 'Clipboard unavailable. Download Markdown instead.';
+      }
+    });
+    document.getElementById('btnDownloadJson').addEventListener('click', () => {
+      const recap = currentRecap();
+      window.RavenSession.download(
+        'session-' + recap.date + '.json',
+        JSON.stringify(recap, null, 2),
+        'application/json'
+      );
+    });
+    document.getElementById('btnDownloadMd').addEventListener('click', () => {
+      const recap = currentRecap();
+      window.RavenSession.download(
+        'session-' + recap.date + '.md',
+        window.RavenSession.toMarkdown(recap),
+        'text/markdown'
+      );
+    });
+  }
+
   function bindDm() {
     document.getElementById('btnSetCurrent').addEventListener('click', () => selectedRoom && setCurrent(selectedRoom));
     document.getElementById('btnToggleExplored').addEventListener('click', () => {
@@ -630,6 +1170,8 @@
       if (!selectedRoom) return;
       state.rooms[selectedRoom].notes = ev.target.value;
       persist();
+      session = window.RavenSession.logNoteEdit(session, state.rooms, selectedRoom, ev.target.value);
+      updateSessionUi();
     });
     document.getElementById('btnPlaceStrahd').addEventListener('click', () => {
       if (!selectedRoom) return;
@@ -674,23 +1216,32 @@
     document.getElementById('btnEncounter').addEventListener('click', () => els.encounterModal.classList.remove('hidden'));
     document.getElementById('btnCloseEncounter').addEventListener('click', () => els.encounterModal.classList.add('hidden'));
     document.getElementById('btnRollEncounter').addEventListener('click', rollEncounter);
+    bindReferenceUi();
+    bindSessionUi();
   }
 
   function rollEncounter() {
     const d20 = 1 + Math.floor(Math.random() * 20);
     if (d20 < 18) {
-      document.getElementById('encounterResult').textContent = 'd20 = ' + d20 + '. No random encounter.';
+      const text = 'd20 = ' + d20 + '. No random encounter.';
+      document.getElementById('encounterResult').textContent = text;
+      session = window.RavenSession.logEncounter(session, state.rooms, { d20, text, triggered: false });
+      updateSessionUi();
       return;
     }
     const d12 = 1 + Math.floor(Math.random() * 12);
     const d8 = 1 + Math.floor(Math.random() * 8);
     const total = d12 + d8;
     const row = DATA.ENCOUNTER_TABLE.find((r) => total >= r.min && total <= r.max);
-    document.getElementById('encounterResult').textContent =
-      'd20 = ' + d20 + ' · d12+d8 = ' + d12 + '+' + d8 + ' = ' + total + ' · ' + (row ? row.text : 'Unknown');
+    const text = 'd20 = ' + d20 + ' · d12+d8 = ' + d12 + '+' + d8 + ' = ' + total + ' · ' + (row ? row.text : 'Unknown');
+    document.getElementById('encounterResult').textContent = text;
+    session = window.RavenSession.logEncounter(session, state.rooms, {
+      d20, d12, d8, total, text, triggered: true,
+    });
+    updateSessionUi();
   }
 
-  function init() {
+  async function init() {
     if (isPlayer) {
       els.app.classList.remove('dm-mode');
       els.app.classList.add('player-mode');
@@ -699,8 +1250,18 @@
       document.title = 'Castle Ravenloft · Player Map';
     }
 
+    tooltip = window.RavenTooltips.createTooltip({
+      isPlayer,
+      getPayload: tooltipPayload,
+    });
+    tooltip.bind(els.viewport);
+
     setupPanZoom();
     if (!isPlayer) bindDm();
+
+    document.getElementById('btnCloseHandout').addEventListener('click', () => {
+      els.handoutModal.classList.add('hidden');
+    });
 
     sync = window.RavenSync.createSync({
       role: isPlayer ? 'player' : 'dm',
@@ -708,6 +1269,7 @@
       wsUrl: params.get('sync') || '',
       getState: playerPayload,
       onState: applyRemote,
+      onHandout: applyHandout,
       onStatus: (msg) => { if (els.syncStatus) els.syncStatus.textContent = msg; },
     });
 
@@ -717,16 +1279,26 @@
       });
     }
 
+    if (!isPlayer) {
+      await refreshImageIndex();
+      await loadOverlay(state.currentFloor);
+      if (!document.getElementById('sessionTitle').value) {
+        document.getElementById('sessionTitle').value = session.title || window.RavenSession.defaultTitle();
+      }
+    }
+
     render();
     if (!isPlayer) sync.publish(playerPayload());
   }
 
   window.RAVEN_APP = {
     getState: () => state,
+    getSession: () => session,
     cycleRoom,
     setCurrent,
     jumpStair,
     playerPayload,
+    tooltipPayload,
   };
 
   init();

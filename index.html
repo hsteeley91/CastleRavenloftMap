@@ -20,6 +20,8 @@
       <nav class="floor-nav" id="floorNav" aria-label="Castle floors"></nav>
       <div class="top-actions" id="dmActions">
         <button type="button" id="btnEncounter" data-testid="btn-encounter">Encounter</button>
+        <button type="button" id="btnSession" data-testid="btn-session">Session</button>
+        <button type="button" id="btnOverlay" data-testid="btn-overlay">Overlay</button>
         <button type="button" id="btnHost" data-testid="btn-host">Host Session</button>
         <button type="button" id="btnPlayerPreview" data-testid="btn-player-preview">Player View</button>
         <button type="button" id="btnSave" data-testid="btn-save">Save Code</button>
@@ -48,6 +50,19 @@
           <p class="hint">DM only. Never shown to players.</p>
           <button type="button" id="btnPlaceStrahd" data-testid="btn-place-strahd">Place Strahd on selected room</button>
           <button type="button" id="btnClearStrahd">Clear Strahd pin</button>
+        </section>
+        <section id="sessionPanel">
+          <h2>Session Tracker</h2>
+          <label class="field">Session title
+            <input id="sessionTitle" data-testid="session-title" />
+          </label>
+          <p class="hint" id="sessionMeta" data-testid="session-meta">No active session</p>
+          <p class="session-count" id="sessionCount" data-testid="session-count">Rooms visited: 0</p>
+          <div class="rail-actions">
+            <button type="button" id="btnStartSession" data-testid="btn-start-session">Start Session</button>
+            <button type="button" id="btnEndSession" data-testid="btn-end-session">End Session</button>
+            <button type="button" id="btnOpenRecap" data-testid="btn-open-recap">Session Recap</button>
+          </div>
         </section>
         <section>
           <h2>Session</h2>
@@ -102,6 +117,13 @@
         </div>
         <h3>Session Notes</h3>
         <textarea id="roomNotes" data-testid="room-notes" rows="5" placeholder="Notes for this room..."></textarea>
+        <h3>Reference Images</h3>
+        <p class="local-store-note" data-testid="local-store-note">Stored locally in your browser (IndexedDB) — never uploaded to GitHub.</p>
+        <div class="ref-drop" id="roomImageDrop" data-testid="room-image-drop">
+          Drop images here, paste from the clipboard, or choose files.
+          <input type="file" id="roomImageInput" data-testid="room-image-input" accept="image/*" multiple />
+        </div>
+        <div class="ref-thumbs" id="roomImageThumbs" data-testid="room-image-thumbs"></div>
       </aside>
     </main>
 
@@ -122,7 +144,85 @@
         <h2>Castle Encounter</h2>
         <p id="encounterResult" data-testid="encounter-result">Roll to check the halls.</p>
         <button type="button" id="btnRollEncounter" data-testid="btn-roll-encounter">Roll d20, then d12+d8</button>
-        <button type="button" id="btnCloseEncounter">Close</button>
+        <button type="button" id="btnCloseEncounter" data-testid="btn-close-encounter">Close</button>
+      </div>
+    </div>
+
+    <div class="modal hidden" id="overlayModal" data-testid="overlay-modal">
+      <div class="modal-card overlay-card">
+        <h2>Floor Reference Overlay</h2>
+        <p class="local-store-note">Stored locally in your browser (IndexedDB) — never uploaded to GitHub.</p>
+        <label class="field">Upload map image
+          <input type="file" id="overlayInput" data-testid="overlay-input" accept="image/*" />
+        </label>
+        <label class="check-row">
+          <input type="checkbox" id="overlayVisible" data-testid="overlay-visible" checked />
+          Show overlay
+        </label>
+        <label class="field">Opacity <span id="overlayOpacityVal">45%</span>
+          <input type="range" id="overlayOpacity" data-testid="overlay-opacity" min="0" max="100" value="45" />
+        </label>
+        <label class="field">Scale <span id="overlayScaleVal">1.00</span>
+          <input type="range" id="overlayScale" data-testid="overlay-scale" min="20" max="300" value="100" />
+        </label>
+        <label class="field">X offset <span id="overlayXVal">0</span>
+          <input type="range" id="overlayX" data-testid="overlay-x" min="-400" max="400" value="0" />
+        </label>
+        <label class="field">Y offset <span id="overlayYVal">0</span>
+          <input type="range" id="overlayY" data-testid="overlay-y" min="-400" max="400" value="0" />
+        </label>
+        <div class="rail-actions">
+          <button type="button" id="btnOverlayReset" data-testid="btn-overlay-reset">Reset</button>
+          <button type="button" id="btnOverlayRemove" data-testid="btn-overlay-remove">Remove</button>
+          <button type="button" id="btnCloseOverlay" data-testid="btn-close-overlay">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal hidden" id="sessionModal" data-testid="session-modal">
+      <div class="modal-card overlay-card">
+        <h2>Session Tracker</h2>
+        <label class="field">Session title
+          <input id="sessionTitleMobile" data-testid="session-title-mobile" />
+        </label>
+        <p class="hint" id="sessionMetaMobile">No active session</p>
+        <p class="session-count" id="sessionCountMobile">Rooms visited: 0</p>
+        <div class="rail-actions">
+          <button type="button" id="btnStartSessionMobile" data-testid="btn-start-session-mobile">Start Session</button>
+          <button type="button" id="btnEndSessionMobile" data-testid="btn-end-session-mobile">End Session</button>
+          <button type="button" id="btnOpenRecapMobile" data-testid="btn-open-recap-mobile">Session Recap</button>
+          <button type="button" id="btnCloseSession">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal hidden" id="recapModal" data-testid="recap-modal">
+      <div class="modal-card recap-card">
+        <h2>Session Recap & Export</h2>
+        <div id="recapBody" data-testid="recap-body" class="recap-body"></div>
+        <p class="hint" id="exportStatus" data-testid="export-status"></p>
+        <div class="rail-actions">
+          <button type="button" id="btnExportServer" data-testid="btn-export-server">Save to Sync Server</button>
+          <button type="button" id="btnCopyMarkdown" data-testid="btn-copy-markdown">Copy Markdown for Google Docs</button>
+          <button type="button" id="btnDownloadJson" data-testid="btn-download-json">Download JSON</button>
+          <button type="button" id="btnDownloadMd" data-testid="btn-download-md">Download Markdown</button>
+          <button type="button" id="btnCloseRecap">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal hidden lightbox" id="lightbox" data-testid="lightbox">
+      <button type="button" class="lightbox-close" id="lightboxClose" aria-label="Close image">×</button>
+      <img id="lightboxImage" data-testid="lightbox-image" alt="" />
+      <p id="lightboxCaption" data-testid="lightbox-caption"></p>
+    </div>
+
+    <div class="modal hidden" id="handoutModal" data-testid="handout-modal">
+      <div class="modal-card recap-card">
+        <h2>Handout</h2>
+        <img id="handoutImage" data-testid="handout-image" alt="Player handout" />
+        <p id="handoutCaption" data-testid="handout-caption"></p>
+        <button type="button" id="btnCloseHandout" data-testid="btn-close-handout">Close</button>
       </div>
     </div>
   </div>
@@ -131,6 +231,9 @@
   <script src="js/maps.js"></script>
   <script src="js/qrcode.js"></script>
   <script src="js/sync.js"></script>
+  <script src="js/reference-store.js"></script>
+  <script src="js/tooltips.js"></script>
+  <script src="js/session-tracker.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
