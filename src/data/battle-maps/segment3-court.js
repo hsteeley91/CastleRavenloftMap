@@ -331,8 +331,8 @@
       ],
       dmBadges: [
         { x: 4, y: 0.85, text: 'Lief Lipsiege (chained · pulls alarm gong → 1d4 table in 1d6 rds)', wrap: 28 },
-        { x: 2.15, y: 8.35, text: 'Hollow Book Key (DC 15 Inv · 10 min)', wrap: 16 },
-        { x: 5.7, y: 8.35, text: 'Chests: 20k cp, 1k gp, 500 pp + Manual of Bodily Health', wrap: 18 },
+        { x: 1.7, y: 8.7, text: 'Hollow Book Key (DC 15 Inv · 10 min)', wrap: 16 },
+        { x: 6.3, y: 8.7, text: 'Chests: 20k cp, 1k gp, 500 pp + Manual of Bodily Health', wrap: 14 },
       ],
     },
 
@@ -381,8 +381,8 @@
       trapdoors: [{ x: 5.15, y: 3.55, w: 0.7, h: 0.7 }],
       playerNotes: [
         { x: 4, y: 2.85, text: 'K31 gears' },
-        { x: 3.05, y: 5.7, text: 'Elevator' },
-        { x: 5.05, y: 5.7, text: 'Counterweight' },
+        { x: 2.25, y: 5.85, text: 'Elevator' },
+        { x: 5.75, y: 5.85, text: 'Counterweight' },
       ],
       exits: [
         { x: 4, y: 0.55, text: '→ K27' },
