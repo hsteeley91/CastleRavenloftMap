@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Castle Ravenloft Map</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app dm-mode">
+    <header class="topbar" id="topbar">
+      <div class="brand">
+        <span class="crest" aria-hidden="true">✠</span>
+        <div>
+          <h1>Castle Ravenloft</h1>
+          <p class="subtitle" id="subtitle">DM View · Curse of Strahd</p>
+        </div>
+      </div>
+      <nav class="floor-nav" id="floorNav" aria-label="Castle floors"></nav>
+      <div class="top-actions" id="dmActions">
+        <button type="button" id="btnEncounter" data-testid="btn-encounter">Encounter</button>
+        <button type="button" id="btnHost" data-testid="btn-host">Host Session</button>
+        <button type="button" id="btnPlayerPreview" data-testid="btn-player-preview">Player View</button>
+        <button type="button" id="btnSave" data-testid="btn-save">Save Code</button>
+        <button type="button" id="btnReset" data-testid="btn-reset">Reset Fog</button>
+      </div>
+      <div class="player-header hidden" id="playerHeader">
+        <div>
+          <p class="player-floor" id="playerFloorName">Castle Ravenloft</p>
+          <p class="player-room" id="playerRoomName">The mists conceal the halls</p>
+        </div>
+        <label class="follow-toggle">
+          <input type="checkbox" id="followDm" checked data-testid="follow-dm" />
+          Follow DM
+        </label>
+      </div>
+    </header>
+
+    <main class="stage">
+      <aside class="dm-rail" id="dmRail">
+        <section>
+          <h2>Party Pins</h2>
+          <div id="pinList" class="pin-list"></div>
+        </section>
+        <section>
+          <h2>Strahd</h2>
+          <p class="hint">DM only. Never shown to players.</p>
+          <button type="button" id="btnPlaceStrahd" data-testid="btn-place-strahd">Place Strahd on selected room</button>
+          <button type="button" id="btnClearStrahd">Clear Strahd pin</button>
+        </section>
+        <section>
+          <h2>Session</h2>
+          <label class="field">Sync URL
+            <input id="syncUrl" data-testid="sync-url" placeholder="ws://192.168.1.10:8787" />
+          </label>
+          <label class="field">Save / restore
+            <textarea id="saveCode" data-testid="save-code" rows="3" placeholder="RAVENMAP1:..."></textarea>
+          </label>
+          <button type="button" id="btnRestore" data-testid="btn-restore">Restore Code</button>
+          <p class="sync-status" id="syncStatus" data-testid="sync-status">Local autosave on</p>
+        </section>
+      </aside>
+
+      <section class="map-wrap" id="mapWrap">
+        <div class="map-toolbar">
+          <span id="floorTitle">Main Floor</span>
+          <div>
+            <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
+            <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
+            <button type="button" id="zoomReset">Reset view</button>
+          </div>
+        </div>
+        <div class="map-viewport" id="mapViewport" data-testid="map-viewport">
+          <svg id="castleMap" data-testid="castle-map" role="img" aria-label="Castle Ravenloft floor plan"></svg>
+        </div>
+      </section>
+
+      <aside class="drawer hidden" id="roomDrawer" data-testid="room-drawer">
+        <button type="button" class="drawer-close" id="drawerClose" aria-label="Close room drawer">×</button>
+        <p class="room-kicker" id="drawerId">K7</p>
+        <h2 id="drawerName">Entry</h2>
+        <p class="room-status" id="drawerStatus">Hidden</p>
+        <div class="drawer-actions" id="drawerActions">
+          <button type="button" id="btnSetCurrent" data-testid="btn-set-current">Set Current & Reveal</button>
+          <button type="button" id="btnToggleExplored" data-testid="btn-toggle-explored">Toggle Explored</button>
+          <button type="button" id="btnHideRoom" data-testid="btn-hide-room">Hide (Re-Fog)</button>
+        </div>
+        <h3>Exits</h3>
+        <div class="pills" id="exitPills"></div>
+        <h3>Vertical Stairs</h3>
+        <div class="pills" id="stairPills" data-testid="stair-pills"></div>
+        <h3>Secret Doors</h3>
+        <div id="secretList" class="toggle-list"></div>
+        <h3>Traps</h3>
+        <div id="trapList" class="toggle-list"></div>
+        <h3>Read-Aloud</h3>
+        <blockquote id="readAloud"></blockquote>
+        <div id="dmSecretsBlock">
+          <h3>DM Eyes-Only</h3>
+          <p id="dmSecrets" class="secrets"></p>
+        </div>
+        <h3>Session Notes</h3>
+        <textarea id="roomNotes" data-testid="room-notes" rows="5" placeholder="Notes for this room..."></textarea>
+      </aside>
+    </main>
+
+    <div class="modal hidden" id="hostModal" data-testid="host-modal">
+      <div class="modal-card">
+        <h2>Join the Player Map</h2>
+        <p>Room code</p>
+        <p class="room-code" id="roomCode" data-testid="room-code">----</p>
+        <canvas id="qrCanvas" data-testid="qr-canvas" width="220" height="220"></canvas>
+        <p class="player-url" id="playerUrl" data-testid="player-url"></p>
+        <button type="button" id="btnCopyUrl">Copy Player URL</button>
+        <button type="button" id="btnCloseHost">Close</button>
+      </div>
+    </div>
+
+    <div class="modal hidden" id="encounterModal" data-testid="encounter-modal">
+      <div class="modal-card">
+        <h2>Castle Encounter</h2>
+        <p id="encounterResult" data-testid="encounter-result">Roll to check the halls.</p>
+        <button type="button" id="btnRollEncounter" data-testid="btn-roll-encounter">Roll d20, then d12+d8</button>
+        <button type="button" id="btnCloseEncounter">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/rooms-data.js"></script>
+  <script src="js/maps.js"></script>
+  <script src="js/qrcode.js"></script>
+  <script src="js/sync.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

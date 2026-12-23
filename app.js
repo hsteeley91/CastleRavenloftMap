@@ -1,0 +1,733 @@
+(function () {
+  const DATA = window.CASTLE_DATA;
+  const MAPS = window.CASTLE_MAPS;
+  const STORAGE_KEY = 'ravenloft-map-v1';
+  const SAVE_PREFIX = 'RAVENMAP1:';
+
+  const params = new URLSearchParams(location.search);
+  const isPlayer = params.get('mode') === 'player';
+
+  const els = {
+    app: document.getElementById('app'),
+    floorNav: document.getElementById('floorNav'),
+    map: document.getElementById('castleMap'),
+    viewport: document.getElementById('mapViewport'),
+    floorTitle: document.getElementById('floorTitle'),
+    drawer: document.getElementById('roomDrawer'),
+    subtitle: document.getElementById('subtitle'),
+    playerHeader: document.getElementById('playerHeader'),
+    playerFloorName: document.getElementById('playerFloorName'),
+    playerRoomName: document.getElementById('playerRoomName'),
+    followDm: document.getElementById('followDm'),
+    pinList: document.getElementById('pinList'),
+    syncStatus: document.getElementById('syncStatus'),
+    hostModal: document.getElementById('hostModal'),
+    encounterModal: document.getElementById('encounterModal'),
+  };
+
+  const view = { x: 0, y: 0, scale: 1 };
+  let selectedRoom = null;
+  let placingPin = 'party';
+  let state = loadState();
+  let sync = null;
+
+  function defaultState() {
+    const rooms = {};
+    DATA.ROOMS.forEach((room) => {
+      rooms[room.id] = { status: 'hidden', notes: '' };
+    });
+    const secrets = {};
+    DATA.ROOMS.forEach((room) => {
+      room.secretDoors.forEach((sd) => { secrets[sd.id] = { revealed: false, kind: 'secret' }; });
+      room.traps.forEach((tr) => { secrets[tr.id] = { revealed: false, kind: 'trap' }; });
+    });
+    const pins = { party: { roomId: null }, strahd: { roomId: null } };
+    DATA.PARTY_MEMBERS.forEach((name) => { pins[name] = { roomId: null, enabled: false }; });
+    return {
+      currentRoom: null,
+      currentFloor: 'main',
+      playerFloor: 'main',
+      followDm: true,
+      rooms,
+      secrets,
+      pins,
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      return mergeState(JSON.parse(raw));
+    } catch (err) {
+      return defaultState();
+    }
+  }
+
+  function mergeState(incoming) {
+    const base = defaultState();
+    if (!incoming || typeof incoming !== 'object') return base;
+    base.currentRoom = incoming.currentRoom || null;
+    base.currentFloor = incoming.currentFloor || 'main';
+    base.playerFloor = incoming.playerFloor || base.currentFloor;
+    base.followDm = incoming.followDm !== false;
+    Object.keys(base.rooms).forEach((id) => {
+      if (incoming.rooms && incoming.rooms[id]) {
+        base.rooms[id].status = incoming.rooms[id].status || 'hidden';
+        base.rooms[id].notes = incoming.rooms[id].notes || '';
+      }
+    });
+    Object.keys(base.secrets).forEach((id) => {
+      if (incoming.secrets && incoming.secrets[id]) {
+        base.secrets[id].revealed = !!incoming.secrets[id].revealed;
+      }
+    });
+    Object.keys(base.pins).forEach((id) => {
+      if (incoming.pins && incoming.pins[id]) {
+        base.pins[id] = Object.assign({}, base.pins[id], incoming.pins[id]);
+      }
+    });
+    return base;
+  }
+
+  function persist() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function playerPayload() {
+    const rooms = {};
+    Object.keys(state.rooms).forEach((id) => {
+      const status = state.rooms[id].status;
+      rooms[id] = { status: status === 'hidden' ? 'hidden' : status };
+    });
+    const secrets = {};
+    Object.keys(state.secrets).forEach((id) => {
+      if (state.secrets[id].revealed) secrets[id] = { revealed: true, kind: state.secrets[id].kind };
+    });
+    const pins = { party: { roomId: state.pins.party.roomId } };
+    DATA.PARTY_MEMBERS.forEach((name) => {
+      pins[name] = { roomId: state.pins[name].roomId, enabled: !!state.pins[name].enabled };
+    });
+    return {
+      currentRoom: state.currentRoom,
+      currentFloor: state.currentFloor,
+      playerFloor: state.followDm ? state.currentFloor : state.playerFloor,
+      followDm: state.followDm,
+      rooms,
+      secrets,
+      pins,
+    };
+  }
+
+  function applyRemote(payload) {
+    if (!payload) return;
+    state.currentRoom = payload.currentRoom || null;
+    state.currentFloor = payload.currentFloor || state.currentFloor;
+    if (payload.followDm !== false) state.currentFloor = payload.currentFloor || state.currentFloor;
+    if (els.followDm && els.followDm.checked) {
+      state.currentFloor = payload.currentFloor || state.currentFloor;
+    } else if (payload.playerFloor) {
+      state.currentFloor = payload.playerFloor;
+    }
+    Object.keys(state.rooms).forEach((id) => {
+      if (payload.rooms && payload.rooms[id]) state.rooms[id].status = payload.rooms[id].status;
+    });
+    Object.keys(state.secrets).forEach((id) => {
+      state.secrets[id].revealed = !!(payload.secrets && payload.secrets[id] && payload.secrets[id].revealed);
+    });
+    if (payload.pins) {
+      state.pins.party.roomId = payload.pins.party ? payload.pins.party.roomId : null;
+      DATA.PARTY_MEMBERS.forEach((name) => {
+        if (payload.pins[name]) state.pins[name] = Object.assign({}, state.pins[name], payload.pins[name]);
+      });
+      state.pins.strahd.roomId = null;
+    }
+    persist();
+    render();
+    if (els.followDm && els.followDm.checked && state.currentRoom) panToRoom(state.currentRoom);
+  }
+
+  function publish() {
+    persist();
+    if (!isPlayer && sync) sync.publish(playerPayload());
+    render();
+  }
+
+  function floorById(id) {
+    return DATA.FLOORS.find((f) => f.id === id) || DATA.FLOORS[1];
+  }
+
+  function roomStatus(id) {
+    return (state.rooms[id] && state.rooms[id].status) || 'hidden';
+  }
+
+  function setCurrent(id) {
+    const room = DATA.ROOM_BY_ID[id];
+    if (!room) return;
+    if (state.currentRoom && state.rooms[state.currentRoom] && state.rooms[state.currentRoom].status === 'current') {
+      state.rooms[state.currentRoom].status = 'explored';
+    }
+    state.rooms[id].status = 'current';
+    state.currentRoom = id;
+    state.currentFloor = room.floor;
+    state.pins.party.roomId = id;
+    selectedRoom = id;
+    publish();
+  }
+
+  function setExplored(id) {
+    if (state.currentRoom === id) state.currentRoom = null;
+    state.rooms[id].status = 'explored';
+    publish();
+  }
+
+  function hideRoom(id) {
+    if (state.currentRoom === id) state.currentRoom = null;
+    if (state.pins.party.roomId === id) state.pins.party.roomId = null;
+    state.rooms[id].status = 'hidden';
+    publish();
+  }
+
+  function cycleRoom(id) {
+    const status = roomStatus(id);
+    if (status === 'hidden') setExplored(id);
+    else if (status === 'explored') setCurrent(id);
+    else hideRoom(id);
+    selectedRoom = id;
+    openDrawer(id);
+  }
+
+  function jumpStair(stair) {
+    const dest = DATA.ROOM_BY_ID[stair.destRoom];
+    if (!dest) return;
+    state.currentFloor = stair.destFloor || dest.floor;
+    resetView();
+    selectedRoom = dest.id;
+    if (!isPlayer) {
+      if (roomStatus(dest.id) === 'hidden') state.rooms[dest.id].status = 'explored';
+      setCurrent(dest.id);
+      openDrawer(dest.id);
+    } else {
+      render();
+      panToRoom(dest.id);
+    }
+  }
+
+  function renderFloors() {
+    els.floorNav.innerHTML = '';
+    DATA.FLOORS.forEach((floor) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = floor.short;
+      btn.dataset.floor = floor.id;
+      btn.dataset.testid = 'floor-' + floor.id;
+      btn.title = floor.name;
+      if (floor.id === state.currentFloor) btn.classList.add('active');
+      btn.addEventListener('click', () => {
+        state.currentFloor = floor.id;
+        resetView();
+        if (!isPlayer) publish();
+        else render();
+      });
+      els.floorNav.appendChild(btn);
+    });
+    const floor = floorById(state.currentFloor);
+    els.floorTitle.textContent = floor.name;
+    if (isPlayer) {
+      els.playerFloorName.textContent = floor.name;
+      const current = state.currentRoom && DATA.ROOM_BY_ID[state.currentRoom];
+      els.playerRoomName.textContent = current ? current.name : 'The mists conceal the halls';
+    }
+  }
+
+  function svgEl(name, attrs) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+    Object.entries(attrs || {}).forEach(([k, v]) => node.setAttribute(k, v));
+    return node;
+  }
+
+  function renderMap() {
+    const layout = MAPS.LAYOUTS[state.currentFloor];
+    const svg = els.map;
+    svg.innerHTML = '';
+    applyViewTransform();
+
+    const bg = svgEl('rect', { x: 0, y: 0, width: 1100, height: 740, fill: '#1a1410' });
+    svg.appendChild(bg);
+    if (layout.walls) {
+      svg.appendChild(svgEl('path', {
+        d: layout.walls, fill: 'none', stroke: '#6a5640', 'stroke-width': 10, 'stroke-linejoin': 'round',
+      }));
+    }
+
+    layout.rooms.forEach((shape) => {
+      const room = DATA.ROOM_BY_ID[shape.id];
+      if (!room) return;
+      const status = roomStatus(room.id);
+      const revealed = status !== 'hidden';
+      if (isPlayer && !revealed) {
+        drawRoom(svg, shape, room, 'fogged', false);
+        return;
+      }
+      drawRoom(svg, shape, room, isPlayer ? status : status, true);
+    });
+
+    if (!svg.dataset.bound) {
+      svg.dataset.bound = '1';
+      svg.addEventListener('click', (ev) => {
+        const target = ev.target.closest('[data-room-id]');
+        if (!target || isPlayer) return;
+        const id = target.getAttribute('data-room-id');
+        if (placingPin && placingPin !== 'party') {
+          placeNamedPin(placingPin, id);
+          return;
+        }
+        cycleRoom(id);
+      });
+    }
+
+    layout.rooms.forEach((shape) => {
+      const room = DATA.ROOM_BY_ID[shape.id];
+      if (!room) return;
+      const c = MAPS.centerOf(shape);
+      room.secretDoors.forEach((sd, idx) => {
+        const revealed = state.secrets[sd.id] && state.secrets[sd.id].revealed;
+        if (isPlayer && !revealed) return;
+        if (isPlayer && roomStatus(room.id) === 'hidden') return;
+        const mark = svgEl('rect', {
+          x: c.x + 16 + idx * 10, y: c.y - 22, width: 10, height: 14,
+          fill: revealed ? '#c9a15b' : '#6b3a3a',
+          class: 'secret-mark',
+          'data-secret-id': sd.id,
+          'data-testid': 'secret-' + sd.id,
+        });
+        svg.appendChild(mark);
+      });
+      room.traps.forEach((tr, idx) => {
+        const revealed = state.secrets[tr.id] && state.secrets[tr.id].revealed;
+        if (isPlayer && !revealed) return;
+        if (isPlayer && roomStatus(room.id) === 'hidden') return;
+        const mark = svgEl('polygon', {
+          points: `${c.x - 18},${c.y + 18} ${c.x - 10},${c.y + 6} ${c.x - 2},${c.y + 18}`,
+          fill: revealed ? '#c43b4a' : '#7a3030',
+          class: 'trap-mark',
+          'data-trap-id': tr.id,
+          'data-testid': 'trap-' + tr.id,
+        });
+        svg.appendChild(mark);
+      });
+      if (room.stairs.length && (!isPlayer || roomStatus(room.id) !== 'hidden')) {
+        const badge = svgEl('circle', {
+          cx: c.x + 22, cy: c.y + 16, r: 8, fill: '#3d5a40', stroke: '#d7e8c8',
+          class: 'stair-badge',
+        });
+        svg.appendChild(badge);
+      }
+    });
+
+    drawPins(svg, layout);
+    applyViewTransform();
+  }
+
+  function drawRoom(svg, shape, room, status, interactive) {
+    const cls = 'room-shape ' + (status === 'fogged' ? 'fogged' : status === 'hidden' ? 'hidden-room' : status);
+    let node;
+    if (shape.shape === 'tower') {
+      node = svgEl('circle', { cx: shape.cx, cy: shape.cy, r: shape.r, class: cls });
+    } else {
+      node = svgEl('rect', { x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: 6, class: cls });
+    }
+    node.setAttribute('data-room-id', room.id);
+    node.setAttribute('data-testid', 'room-' + room.id);
+    node.setAttribute('data-status', status === 'fogged' ? 'hidden' : status);
+    if (interactive && !isPlayer) {
+      node.style.cursor = 'pointer';
+    }
+    svg.appendChild(node);
+
+    if (status === 'fogged' || (isPlayer && status === 'hidden')) return;
+    const c = MAPS.centerOf(shape);
+    const label = svgEl('text', {
+      x: c.x, y: c.y - 2, class: 'room-label' + (status === 'hidden' ? ' light' : ''),
+    });
+    label.textContent = room.id;
+    svg.appendChild(label);
+    if (shape.w > 90 || shape.shape === 'tower') {
+      const name = svgEl('text', { x: c.x, y: c.y + 14, class: 'room-name' });
+      name.textContent = room.name.length > 22 ? room.name.slice(0, 20) + '…' : room.name;
+      if (status === 'hidden') name.setAttribute('fill', '#cbb89a');
+      svg.appendChild(name);
+    }
+  }
+
+  function drawPins(svg, layout) {
+    const place = (roomId, cls, testid, label) => {
+      if (!roomId) return;
+      const room = DATA.ROOM_BY_ID[roomId];
+      if (!room || room.floor !== state.currentFloor) return;
+      if (isPlayer && roomStatus(roomId) === 'hidden') return;
+      const shape = layout.rooms.find((r) => r.id === roomId);
+      if (!shape) return;
+      const c = MAPS.centerOf(shape);
+      const pin = svgEl('circle', { cx: c.x, cy: c.y + 26, r: 7, class: cls, 'data-testid': testid });
+      svg.appendChild(pin);
+      if (label) {
+        const t = svgEl('text', { x: c.x + 12, y: c.y + 30, fill: '#f4ead7', 'font-size': 10 });
+        t.textContent = label;
+        svg.appendChild(t);
+      }
+    };
+    place(state.pins.party.roomId, 'pin-party', 'party-pin', 'Party');
+    DATA.PARTY_MEMBERS.forEach((name) => {
+      if (state.pins[name].enabled) place(state.pins[name].roomId, 'pin-member', 'pin-' + name, name);
+    });
+    if (!isPlayer) place(state.pins.strahd.roomId, 'pin-strahd', 'strahd-pin', 'Strahd');
+  }
+
+  function currentViewBox() {
+    const layout = MAPS.LAYOUTS[state.currentFloor];
+    const parts = layout.viewBox.split(' ').map(Number);
+    const w = parts[2] / view.scale;
+    const h = parts[3] / view.scale;
+    return { x: view.x, y: view.y, w, h, baseW: parts[2], baseH: parts[3] };
+  }
+
+  function applyViewTransform() {
+    const vb = currentViewBox();
+    els.map.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+    els.map.style.transform = '';
+  }
+
+  function panToRoom(id) {
+    const layout = MAPS.LAYOUTS[state.currentFloor];
+    const shape = layout.rooms.find((r) => r.id === id);
+    if (!shape) return;
+    const c = MAPS.centerOf(shape);
+    const vb = currentViewBox();
+    view.x = Math.max(0, Math.min(vb.baseW - vb.w, c.x - vb.w / 2));
+    view.y = Math.max(0, Math.min(vb.baseH - vb.h, c.y - vb.h / 2));
+    applyViewTransform();
+  }
+
+  function resetView() {
+    view.x = 0;
+    view.y = 0;
+    view.scale = 1;
+    applyViewTransform();
+  }
+
+  function openDrawer(id) {
+    if (isPlayer) return;
+    const room = DATA.ROOM_BY_ID[id];
+    if (!room) return;
+    selectedRoom = id;
+    els.drawer.classList.remove('hidden');
+    document.getElementById('drawerId').textContent = room.id;
+    document.getElementById('drawerName').textContent = room.name;
+    document.getElementById('drawerStatus').textContent = roomStatus(id);
+    document.getElementById('readAloud').textContent = room.readAloud;
+    document.getElementById('dmSecrets').textContent = room.dmSecrets;
+    document.getElementById('roomNotes').value = state.rooms[id].notes || '';
+
+    const exits = document.getElementById('exitPills');
+    exits.innerHTML = '';
+    room.exits.forEach((exitId) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = exitId + ' ' + (DATA.ROOM_BY_ID[exitId] ? DATA.ROOM_BY_ID[exitId].name : '');
+      btn.addEventListener('click', () => {
+        const dest = DATA.ROOM_BY_ID[exitId];
+        if (!dest) return;
+        state.currentFloor = dest.floor;
+        selectedRoom = dest.id;
+        publish();
+        openDrawer(dest.id);
+        panToRoom(dest.id);
+      });
+      exits.appendChild(btn);
+    });
+
+    const stairs = document.getElementById('stairPills');
+    stairs.innerHTML = '';
+    room.stairs.forEach((stair) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = stair.label;
+      btn.dataset.testid = 'stair-' + stair.id;
+      btn.dataset.destRoom = stair.destRoom;
+      btn.dataset.destFloor = stair.destFloor;
+      btn.addEventListener('click', () => jumpStair(stair));
+      stairs.appendChild(btn);
+    });
+
+    fillToggles('secretList', room.secretDoors, 'Reveal secret door');
+    fillToggles('trapList', room.traps, 'Reveal trap');
+  }
+
+  function fillToggles(elId, items, verb) {
+    const wrap = document.getElementById(elId);
+    wrap.innerHTML = '';
+    if (!items.length) {
+      wrap.textContent = 'None noted.';
+      return;
+    }
+    items.forEach((item) => {
+      const btn = document.createElement('button');
+      const revealed = state.secrets[item.id] && state.secrets[item.id].revealed;
+      btn.type = 'button';
+      btn.dataset.testid = 'toggle-' + item.id;
+      btn.textContent = (revealed ? 'Hide' : verb) + ': ' + item.name;
+      btn.addEventListener('click', () => {
+        state.secrets[item.id].revealed = !state.secrets[item.id].revealed;
+        publish();
+        openDrawer(selectedRoom);
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
+  function renderPins() {
+    if (isPlayer) return;
+    els.pinList.innerHTML = '';
+    const add = (key, label) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = label + (state.pins[key].roomId ? ' · ' + state.pins[key].roomId : '');
+      btn.dataset.testid = 'pinbtn-' + key;
+      btn.addEventListener('click', () => {
+        if (key !== 'party') state.pins[key].enabled = true;
+        placingPin = key;
+        els.syncStatus.textContent = 'Click a room to place ' + label;
+      });
+      els.pinList.appendChild(btn);
+    };
+    add('party', 'Party');
+    DATA.PARTY_MEMBERS.forEach((name) => add(name, name));
+  }
+
+  function placeNamedPin(key, roomId) {
+    if (key === 'strahd') state.pins.strahd.roomId = roomId;
+    else if (state.pins[key]) {
+      state.pins[key].roomId = roomId;
+      state.pins[key].enabled = true;
+    }
+    placingPin = 'party';
+    publish();
+  }
+
+  function render() {
+    renderFloors();
+    renderMap();
+    renderPins();
+    if (!isPlayer && selectedRoom && !els.drawer.classList.contains('hidden')) {
+      document.getElementById('drawerStatus').textContent = roomStatus(selectedRoom);
+    }
+  }
+
+  function setupPanZoom() {
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    let pinchStart = 0;
+    let startScale = 1;
+
+    els.viewport.addEventListener('pointerdown', (ev) => {
+      dragging = true;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+    });
+    els.viewport.addEventListener('pointermove', (ev) => {
+      if (!dragging) return;
+      const dx = ev.clientX - lastX;
+      const dy = ev.clientY - lastY;
+      if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+      const rect = els.viewport.getBoundingClientRect();
+      const vb = currentViewBox();
+      view.x -= dx * (vb.w / rect.width);
+      view.y -= dy * (vb.h / rect.height);
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      applyViewTransform();
+    });
+    window.addEventListener('pointerup', () => { dragging = false; });
+    els.viewport.addEventListener('wheel', (ev) => {
+      ev.preventDefault();
+      const next = Math.min(3.5, Math.max(0.5, view.scale * (ev.deltaY < 0 ? 1.08 : 0.92)));
+      view.scale = next;
+      applyViewTransform();
+    }, { passive: false });
+
+    els.viewport.addEventListener('touchstart', (ev) => {
+      if (ev.touches.length === 2) {
+        pinchStart = Math.hypot(
+          ev.touches[0].clientX - ev.touches[1].clientX,
+          ev.touches[0].clientY - ev.touches[1].clientY
+        );
+        startScale = view.scale;
+      }
+    }, { passive: true });
+    els.viewport.addEventListener('touchmove', (ev) => {
+      if (ev.touches.length === 2 && pinchStart) {
+        const dist = Math.hypot(
+          ev.touches[0].clientX - ev.touches[1].clientX,
+          ev.touches[0].clientY - ev.touches[1].clientY
+        );
+        view.scale = Math.min(3.5, Math.max(0.5, startScale * (dist / pinchStart)));
+        applyViewTransform();
+      }
+    }, { passive: true });
+
+    document.getElementById('zoomIn').addEventListener('click', () => { view.scale = Math.min(3.5, view.scale * 1.15); applyViewTransform(); });
+    document.getElementById('zoomOut').addEventListener('click', () => { view.scale = Math.max(0.5, view.scale / 1.15); applyViewTransform(); });
+    document.getElementById('zoomReset').addEventListener('click', resetView);
+  }
+
+  function encodeSave() {
+    return SAVE_PREFIX + btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+  }
+
+  function decodeSave(code) {
+    const trimmed = String(code || '').trim();
+    if (!trimmed.startsWith(SAVE_PREFIX)) throw new Error('Save code must start with RAVENMAP1:');
+    return mergeState(JSON.parse(decodeURIComponent(escape(atob(trimmed.slice(SAVE_PREFIX.length))))));
+  }
+
+  function randomCode() {
+    const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    let out = '';
+    for (let i = 0; i < 4; i++) out += letters[Math.floor(Math.random() * letters.length)];
+    return out;
+  }
+
+  function hostSession() {
+    const code = randomCode();
+    const syncUrl = document.getElementById('syncUrl').value.trim() || ('ws://' + location.hostname + ':8787');
+    document.getElementById('syncUrl').value = syncUrl;
+    const playerUrl = location.origin + location.pathname + '?mode=player&sync=' + encodeURIComponent(syncUrl) + '&room=' + code;
+    document.getElementById('roomCode').textContent = code;
+    document.getElementById('playerUrl').textContent = playerUrl;
+    try {
+      window.RavenQR.draw(document.getElementById('qrCanvas'), playerUrl, 4);
+    } catch (err) {
+      els.syncStatus.textContent = 'QR unavailable; use the player URL.';
+    }
+    els.hostModal.classList.remove('hidden');
+    if (sync) sync.host(syncUrl, code);
+    els.syncStatus.textContent = 'Hosting room ' + code;
+  }
+
+  function bindDm() {
+    document.getElementById('btnSetCurrent').addEventListener('click', () => selectedRoom && setCurrent(selectedRoom));
+    document.getElementById('btnToggleExplored').addEventListener('click', () => {
+      if (!selectedRoom) return;
+      if (roomStatus(selectedRoom) === 'explored') hideRoom(selectedRoom);
+      else setExplored(selectedRoom);
+      openDrawer(selectedRoom);
+    });
+    document.getElementById('btnHideRoom').addEventListener('click', () => selectedRoom && hideRoom(selectedRoom));
+    document.getElementById('drawerClose').addEventListener('click', () => els.drawer.classList.add('hidden'));
+    document.getElementById('roomNotes').addEventListener('input', (ev) => {
+      if (!selectedRoom) return;
+      state.rooms[selectedRoom].notes = ev.target.value;
+      persist();
+    });
+    document.getElementById('btnPlaceStrahd').addEventListener('click', () => {
+      if (!selectedRoom) return;
+      state.pins.strahd.roomId = selectedRoom;
+      publish();
+    });
+    document.getElementById('btnClearStrahd').addEventListener('click', () => {
+      state.pins.strahd.roomId = null;
+      publish();
+    });
+    document.getElementById('btnHost').addEventListener('click', hostSession);
+    document.getElementById('btnCloseHost').addEventListener('click', () => els.hostModal.classList.add('hidden'));
+    document.getElementById('btnCopyUrl').addEventListener('click', async () => {
+      const url = document.getElementById('playerUrl').textContent;
+      try { await navigator.clipboard.writeText(url); } catch (e) {}
+    });
+    document.getElementById('btnPlayerPreview').addEventListener('click', () => {
+      window.open(location.pathname + '?mode=player', 'ravenloft-player');
+    });
+    document.getElementById('btnSave').addEventListener('click', () => {
+      document.getElementById('saveCode').value = encodeSave();
+    });
+    document.getElementById('btnRestore').addEventListener('click', () => {
+      try {
+        state = decodeSave(document.getElementById('saveCode').value);
+        persist();
+        publish();
+      } catch (err) {
+        els.syncStatus.textContent = err.message;
+      }
+    });
+    document.getElementById('btnReset').addEventListener('click', () => {
+      if (!confirm('Reset Castle fog, pins, and revealed secrets? Room notes are kept.')) return;
+      const notes = {};
+      Object.keys(state.rooms).forEach((id) => { notes[id] = state.rooms[id].notes; });
+      state = defaultState();
+      Object.keys(notes).forEach((id) => { state.rooms[id].notes = notes[id]; });
+      selectedRoom = null;
+      els.drawer.classList.add('hidden');
+      publish();
+    });
+    document.getElementById('btnEncounter').addEventListener('click', () => els.encounterModal.classList.remove('hidden'));
+    document.getElementById('btnCloseEncounter').addEventListener('click', () => els.encounterModal.classList.add('hidden'));
+    document.getElementById('btnRollEncounter').addEventListener('click', rollEncounter);
+  }
+
+  function rollEncounter() {
+    const d20 = 1 + Math.floor(Math.random() * 20);
+    if (d20 < 18) {
+      document.getElementById('encounterResult').textContent = 'd20 = ' + d20 + '. No random encounter.';
+      return;
+    }
+    const d12 = 1 + Math.floor(Math.random() * 12);
+    const d8 = 1 + Math.floor(Math.random() * 8);
+    const total = d12 + d8;
+    const row = DATA.ENCOUNTER_TABLE.find((r) => total >= r.min && total <= r.max);
+    document.getElementById('encounterResult').textContent =
+      'd20 = ' + d20 + ' · d12+d8 = ' + d12 + '+' + d8 + ' = ' + total + ' · ' + (row ? row.text : 'Unknown');
+  }
+
+  function init() {
+    if (isPlayer) {
+      els.app.classList.remove('dm-mode');
+      els.app.classList.add('player-mode');
+      els.playerHeader.classList.remove('hidden');
+      els.subtitle.textContent = 'Player Display';
+      document.title = 'Castle Ravenloft · Player Map';
+    }
+
+    setupPanZoom();
+    if (!isPlayer) bindDm();
+
+    sync = window.RavenSync.createSync({
+      role: isPlayer ? 'player' : 'dm',
+      room: params.get('room') || '',
+      wsUrl: params.get('sync') || '',
+      getState: playerPayload,
+      onState: applyRemote,
+      onStatus: (msg) => { if (els.syncStatus) els.syncStatus.textContent = msg; },
+    });
+
+    if (isPlayer && els.followDm) {
+      els.followDm.addEventListener('change', () => {
+        state.followDm = els.followDm.checked;
+      });
+    }
+
+    render();
+    if (!isPlayer) sync.publish(playerPayload());
+  }
+
+  window.RAVEN_APP = {
+    getState: () => state,
+    cycleRoom,
+    setCurrent,
+    jumpStair,
+    playerPayload,
+  };
+
+  init();
+})();
