@@ -891,7 +891,10 @@
     encList.dataset.testid = 'recap-encounters';
     recap.encounters.forEach((enc) => {
       const li = document.createElement('li');
-      li.textContent = window.RavenSession.formatTime(enc.timestamp) + ' · ' + enc.text;
+      const summary = window.RavenSession.encounterSummary
+        ? window.RavenSession.encounterSummary(enc)
+        : enc.text;
+      li.textContent = window.RavenSession.formatTime(enc.timestamp) + ' · ' + summary;
       encList.appendChild(li);
     });
     if (!recap.encounters.length) {
@@ -903,6 +906,7 @@
   }
 
   function openRecap() {
+    if (tooltip) tooltip.hide();
     renderRecap();
     document.getElementById('exportStatus').textContent = '';
     els.recapModal.classList.remove('hidden');
@@ -1213,30 +1217,81 @@
       els.drawer.classList.add('hidden');
       publish();
     });
-    document.getElementById('btnEncounter').addEventListener('click', () => els.encounterModal.classList.remove('hidden'));
+    document.getElementById('btnEncounter').addEventListener('click', () => {
+      if (tooltip) tooltip.hide();
+      els.encounterModal.classList.remove('hidden');
+    });
     document.getElementById('btnCloseEncounter').addEventListener('click', () => els.encounterModal.classList.add('hidden'));
     document.getElementById('btnRollEncounter').addEventListener('click', rollEncounter);
     bindReferenceUi();
     bindSessionUi();
   }
 
+  function renderEncounterResult(result) {
+    const box = document.getElementById('encounterResult');
+    box.replaceChildren();
+    const rolls = document.createElement('p');
+    rolls.className = 'encounter-rolls';
+    rolls.dataset.testid = 'encounter-rolls';
+    if (!result.triggered) {
+      rolls.textContent = 'd20 = ' + result.d20;
+      const none = document.createElement('p');
+      none.className = 'encounter-none';
+      none.dataset.testid = 'encounter-count';
+      none.textContent = 'No random encounter.';
+      box.appendChild(rolls);
+      box.appendChild(none);
+      return;
+    }
+    rolls.textContent = 'd20 = ' + result.d20 + ' · d12+d8 = ' + result.d12 + '+' + result.d8 + ' = ' + result.total;
+    const count = document.createElement('p');
+    count.className = 'encounter-count';
+    count.dataset.testid = 'encounter-count';
+    count.textContent = result.resolved || result.formula || 'Unknown';
+    box.appendChild(rolls);
+    box.appendChild(count);
+    if (result.breakdown) {
+      const breakdown = document.createElement('p');
+      breakdown.className = 'encounter-breakdown';
+      breakdown.dataset.testid = 'encounter-breakdown';
+      breakdown.textContent = result.breakdown;
+      box.appendChild(breakdown);
+    }
+  }
+
   function rollEncounter() {
-    const d20 = 1 + Math.floor(Math.random() * 20);
+    const dice = window.RavenDice;
+    const d20 = dice.rollDie(20);
     if (d20 < 18) {
-      const text = 'd20 = ' + d20 + '. No random encounter.';
-      document.getElementById('encounterResult').textContent = text;
+      const text = dice.formatEncounterText({ d20, triggered: false });
+      renderEncounterResult({ d20, triggered: false });
       session = window.RavenSession.logEncounter(session, state.rooms, { d20, text, triggered: false });
       updateSessionUi();
       return;
     }
-    const d12 = 1 + Math.floor(Math.random() * 12);
-    const d8 = 1 + Math.floor(Math.random() * 8);
+    const d12 = dice.rollDie(12);
+    const d8 = dice.rollDie(8);
     const total = d12 + d8;
     const row = DATA.ENCOUNTER_TABLE.find((r) => total >= r.min && total <= r.max);
-    const text = 'd20 = ' + d20 + ' · d12+d8 = ' + d12 + '+' + d8 + ' = ' + total + ' · ' + (row ? row.text : 'Unknown');
-    document.getElementById('encounterResult').textContent = text;
+    const resolved = dice.resolveEncounter(row ? row.text : 'Unknown');
+    const text = dice.formatEncounterText({
+      d20, d12, d8, total, triggered: true,
+      resolved: resolved.resolved,
+      breakdown: resolved.breakdown,
+    });
+    renderEncounterResult({
+      d20, d12, d8, total, triggered: true,
+      formula: resolved.formula,
+      resolved: resolved.resolved,
+      breakdown: resolved.breakdown,
+    });
     session = window.RavenSession.logEncounter(session, state.rooms, {
       d20, d12, d8, total, text, triggered: true,
+      formula: resolved.formula,
+      resolved: resolved.resolved,
+      enemyCount: resolved.enemyCount,
+      breakdown: resolved.breakdown,
+      countRolls: resolved.rolls,
     });
     updateSessionUi();
   }

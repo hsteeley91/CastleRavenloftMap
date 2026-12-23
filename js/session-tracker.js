@@ -126,6 +126,11 @@
       total: encounter.total || null,
       text: encounter.text,
       triggered: !!encounter.triggered,
+      formula: encounter.formula || null,
+      resolved: encounter.resolved || null,
+      enemyCount: encounter.enemyCount == null ? null : encounter.enemyCount,
+      breakdown: encounter.breakdown || null,
+      countRolls: Array.isArray(encounter.countRolls) ? encounter.countRolls : [],
     });
     return save(session);
   }
@@ -152,6 +157,21 @@
       ids.push(visit.roomId);
     });
     return ids;
+  }
+
+  function encounterSummary(enc) {
+    if (!enc) return '';
+    if (enc.text) return enc.text;
+    const bits = [];
+    if (enc.d20 != null) bits.push('d20 = ' + enc.d20);
+    if (!enc.triggered) return bits.join(' · ') + (bits.length ? '. No random encounter.' : 'No random encounter.');
+    if (enc.d12 != null && enc.d8 != null && enc.total != null) {
+      bits.push('d12+d8 = ' + enc.d12 + '+' + enc.d8 + ' = ' + enc.total);
+    }
+    if (enc.resolved) bits.push(enc.resolved);
+    else if (enc.formula) bits.push(enc.formula);
+    if (enc.breakdown) bits.push(enc.breakdown);
+    return bits.join(' · ');
   }
 
   function formatTime(iso) {
@@ -251,7 +271,7 @@
       lines.push('_No encounter rolls logged._');
     } else {
       recap.encounters.forEach((enc, idx) => {
-        lines.push((idx + 1) + '. `' + formatTime(enc.timestamp) + '` · ' + enc.text);
+        lines.push((idx + 1) + '. `' + formatTime(enc.timestamp) + '` · ' + encounterSummary(enc));
       });
     }
     lines.push('');
@@ -294,6 +314,7 @@
     ensureActive,
     logVisit,
     logEncounter,
+    encounterSummary,
     logNoteEdit,
     visitedRoomIds,
     buildRecap,
