@@ -215,7 +215,29 @@ blockquote {
 .player-room { margin: 0; color: var(--parchment); }
 .follow-toggle { display: flex; gap: 8px; align-items: center; font-size: 1rem; }
 .player-mode .floor-nav button { min-height: 42px; min-width: 42px; }
-.player-mode .room-shape { cursor: default; }
+.player-mode .room-shape { cursor: pointer; }
+.player-mode .room-label,
+.player-mode .room-name,
+.room-maps-on .room-label,
+.room-maps-on .room-name {
+  fill: #f4ead7;
+  stroke: #120e0c;
+  stroke-width: 3px;
+  paint-order: stroke;
+}
+.room-shape.has-embedded-map { fill: #120e0c; }
+.embedded-battle-map { pointer-events: none; }
+.embedded-battle-map svg { overflow: hidden; pointer-events: none; }
+.room-outline {
+  fill: none;
+  pointer-events: none;
+}
+.room-outline.explored { stroke: #3b2f24; stroke-width: 2; }
+.room-outline.current { stroke: #fff1c2; stroke-width: 3; }
+.map-toolbar-actions button.active {
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
 
 @media (max-width: 980px) {
   .stage { grid-template-columns: 1fr; }

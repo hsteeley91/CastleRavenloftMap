@@ -37,6 +37,7 @@
   };
 
   const view = { x: 0, y: 0, scale: 1 };
+  let mapDragged = false;
   let selectedRoom = null;
   let placingPin = 'party';
   let selectedSplitPin = null;
@@ -71,6 +72,8 @@
       secrets,
       pins,
       connectors: CONNECTORS.defaultConnectorState(),
+      gridOn: true,
+      showRoomMaps: false,
     };
   }
 
@@ -91,6 +94,8 @@
     base.currentFloor = incoming.currentFloor || 'main';
     base.playerFloor = incoming.playerFloor || base.currentFloor;
     base.followDm = incoming.followDm !== false;
+    base.gridOn = incoming.gridOn !== false;
+    base.showRoomMaps = !!incoming.showRoomMaps;
     Object.keys(base.rooms).forEach((id) => {
       if (incoming.rooms && incoming.rooms[id]) {
         base.rooms[id].status = incoming.rooms[id].status || 'hidden';
@@ -150,6 +155,7 @@
       secrets,
       pins,
       connectors,
+      gridOn: state.gridOn !== false,
     };
   }
 
@@ -181,8 +187,10 @@
       state.connectors[id].discovered = !!(remote && remote.discovered);
       state.connectors[id].explicit = !!(remote && remote.explicit);
     });
+    if (payload.gridOn !== undefined) state.gridOn = payload.gridOn !== false;
     persist();
     render();
+    applyGridUi();
     if (els.followDm && els.followDm.checked && state.currentRoom) panToRoom(state.currentRoom);
   }
 
@@ -241,11 +249,13 @@
 
   function playerCanSeeConnector(connector) {
     if (!connectorDiscovered(connector.id)) return false;
-    if (connector.crossFloor) return false;
-    const aHidden = roomStatus(connector.a) === 'hidden';
-    const bHidden = roomStatus(connector.b) === 'hidden';
-    if (!aHidden && !bHidden) return true;
-    return !!connectorState(connector.id).explicit;
+    if (connector.crossFloor) {
+      const localId = DATA.ROOM_BY_ID[connector.a] && DATA.ROOM_BY_ID[connector.a].floor === state.currentFloor
+        ? connector.a
+        : connector.b;
+      return roomRevealed(localId);
+    }
+    return roomRevealed(connector.a) && roomRevealed(connector.b);
   }
 
   function syncSecretMarksFromConnector(connector, discovered) {
@@ -408,7 +418,8 @@
     if (isPlayer) {
       els.playerFloorName.textContent = floor.name;
       const current = state.currentRoom && DATA.ROOM_BY_ID[state.currentRoom];
-      els.playerRoomName.textContent = current ? current.name : 'The mists conceal the halls';
+      const currentVisible = current && roomStatus(current.id) !== 'hidden';
+      els.playerRoomName.textContent = currentVisible ? current.name : 'The mists conceal the halls';
     }
   }
 
@@ -457,16 +468,16 @@
       }));
     }
 
-    layout.rooms.forEach((shape) => {
+    const defs = svgEl('defs');
+    svg.appendChild(defs);
+
+    layout.rooms.forEach((shape, shapeIndex) => {
       const room = DATA.ROOM_BY_ID[shape.id];
       if (!room) return;
       const status = roomStatus(room.id);
       const revealed = status !== 'hidden';
-      if (isPlayer && !revealed) {
-        drawRoom(svg, shape, room, 'fogged', false);
-        return;
-      }
-      drawRoom(svg, shape, room, isPlayer ? status : status, true);
+      if (isPlayer && !revealed) return;
+      drawRoom(svg, shape, room, status, true, shapeIndex);
     });
 
     drawConnectors(svg, layout);
@@ -474,7 +485,15 @@
     if (!svg.dataset.bound) {
       svg.dataset.bound = '1';
       svg.addEventListener('click', (ev) => {
-        if (isPlayer) return;
+        if (mapDragged) return;
+        if (isPlayer) {
+          const target = ev.target.closest('[data-room-id]');
+          if (!target) return;
+          const id = target.getAttribute('data-room-id');
+          if (roomStatus(id) === 'hidden') return;
+          if (battleUi && battleUi.hasMap(id)) battleUi.openPlayerViewer(id);
+          return;
+        }
         const recallChip = ev.target.closest('[data-recall-pin]');
         if (recallChip) {
           ev.preventDefault();
@@ -633,7 +652,68 @@
     });
   }
 
-  function drawRoom(svg, shape, room, status, interactive) {
+  function shouldEmbedRoomMaps() {
+    return isPlayer || !!state.showRoomMaps;
+  }
+
+  function embedRoomBattleMap(svg, shape, room, shapeIndex) {
+    if (!shouldEmbedRoomMaps()) return;
+    if (!battleUi || !battleUi.hasMap(room.id)) return;
+    const renderer = window.RavenBattleMapRenderer;
+    const registry = window.RAVENLOFT_BATTLE_MAPS || window.RAVEN_BATTLE_MAPS;
+    if (!renderer || !registry || !renderer.renderEmbeddedBattleMap) return;
+    const spec = registry.get(room.id);
+    if (!spec) return;
+    const prefix = 'bm-' + room.id + '-' + shapeIndex;
+    const clipId = prefix + '-clip';
+    const defs = svg.querySelector('defs') || svg;
+    const clip = svgEl('clipPath', { id: clipId });
+    if (shape.shape === 'tower') {
+      clip.appendChild(svgEl('circle', { cx: shape.cx, cy: shape.cy, r: Math.max(1, shape.r - 1) }));
+    } else {
+      clip.appendChild(svgEl('rect', {
+        x: shape.x + 1, y: shape.y + 1, width: Math.max(1, shape.w - 2), height: Math.max(1, shape.h - 2), rx: 5,
+      }));
+    }
+    defs.appendChild(clip);
+
+    const x = shape.shape === 'tower' ? shape.cx - shape.r : shape.x;
+    const y = shape.shape === 'tower' ? shape.cy - shape.r : shape.y;
+    const w = shape.shape === 'tower' ? shape.r * 2 : shape.w;
+    const h = shape.shape === 'tower' ? shape.r * 2 : shape.h;
+    const group = svgEl('g', {
+      class: 'embedded-battle-map',
+      'clip-path': 'url(#' + clipId + ')',
+      'pointer-events': 'none',
+      'data-testid': 'embedded-battle-map-' + room.id,
+      'data-room-id': room.id,
+      'data-grid': state.gridOn === false ? 'off' : 'on',
+    });
+    const tile = renderer.renderEmbeddedBattleMap(spec, {
+      grid: state.gridOn !== false,
+      idPrefix: prefix,
+    });
+    tile.setAttribute('x', x);
+    tile.setAttribute('y', y);
+    tile.setAttribute('width', w);
+    tile.setAttribute('height', h);
+    tile.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    tile.setAttribute('data-testid', 'embedded-battle-map-svg-' + room.id);
+    group.appendChild(tile);
+    svg.appendChild(group);
+
+    let outline;
+    if (shape.shape === 'tower') {
+      outline = svgEl('circle', { cx: shape.cx, cy: shape.cy, r: shape.r, class: 'room-outline ' + roomStatus(room.id) });
+    } else {
+      outline = svgEl('rect', {
+        x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: 6, class: 'room-outline ' + roomStatus(room.id),
+      });
+    }
+    svg.appendChild(outline);
+  }
+
+  function drawRoom(svg, shape, room, status, interactive, shapeIndex) {
     const cls = 'room-shape ' + (status === 'fogged' ? 'fogged' : status === 'hidden' ? 'hidden-room' : status);
     let node;
     if (shape.shape === 'tower') {
@@ -648,26 +728,31 @@
       markInteractive(node, 'room');
       node.setAttribute('aria-label', room.id + ' ' + room.name);
     }
+    const embedMaps = shouldEmbedRoomMaps() && battleUi && battleUi.hasMap(room.id) && status !== 'hidden';
     if (battleUi && battleUi.hasMap(room.id) && (!isPlayer || status !== 'hidden')) {
       battleUi.decorateRoomNode(node, room.id);
-      const badge = svgEl('rect', {
-        x: (shape.shape === 'tower' ? shape.cx - shape.r + 4 : shape.x + 4),
-        y: (shape.shape === 'tower' ? shape.cy - shape.r + 4 : shape.y + 4),
-        width: 8, height: 8, rx: 1,
-        class: 'battle-map-badge',
-        'data-testid': 'battle-map-badge-' + room.id,
-      });
-      svg.appendChild(badge);
+      if (!embedMaps) {
+        const badge = svgEl('rect', {
+          x: (shape.shape === 'tower' ? shape.cx - shape.r + 4 : shape.x + 4),
+          y: (shape.shape === 'tower' ? shape.cy - shape.r + 4 : shape.y + 4),
+          width: 8, height: 8, rx: 1,
+          class: 'battle-map-badge',
+          'data-testid': 'battle-map-badge-' + room.id,
+        });
+        svg.appendChild(badge);
+      }
     }
-    if (interactive && !isPlayer) {
+    if (interactive) {
       node.style.cursor = 'pointer';
     }
+    if (embedMaps) node.classList.add('has-embedded-map');
     svg.appendChild(node);
+    if (embedMaps) embedRoomBattleMap(svg, shape, room, shapeIndex || 0);
 
     if (status === 'fogged' || (isPlayer && status === 'hidden')) return;
     const c = MAPS.centerOf(shape);
     const label = svgEl('text', {
-      x: c.x, y: c.y - 2, class: 'room-label' + (status === 'hidden' ? ' light' : ''),
+      x: c.x, y: c.y - 2, class: 'room-label' + (status === 'hidden' || embedMaps ? ' light' : ''),
     });
     label.textContent = room.id;
     svg.appendChild(label);
@@ -1450,12 +1535,63 @@
     });
   }
 
+  function gridIsOn() {
+    return state.gridOn !== false;
+  }
+
+  function applyGridUi() {
+    const on = gridIsOn();
+    const btn = document.getElementById('btnGridToggle');
+    if (btn) {
+      btn.classList.toggle('active', on);
+      btn.textContent = on ? '5 ft Grid: On' : '5 ft Grid: Off';
+    }
+    const roomMapsBtn = document.getElementById('btnRoomMaps');
+    if (roomMapsBtn) {
+      roomMapsBtn.classList.toggle('hidden', isPlayer);
+      roomMapsBtn.classList.toggle('active', !!state.showRoomMaps);
+      roomMapsBtn.textContent = state.showRoomMaps ? 'Room Maps: On' : 'Room Maps: Off';
+    }
+    if (els.app) els.app.classList.toggle('room-maps-on', shouldEmbedRoomMaps());
+    if (battleUi && battleUi.applyGrid) battleUi.applyGrid(on);
+  }
+
+  function setGridOn(on, options) {
+    state.gridOn = !!on;
+    persist();
+    applyGridUi();
+    renderMap();
+    if (!isPlayer && selectedRoom && battleUi) battleUi.fillPreview(selectedRoom);
+    if (!(options && options.remote) && sync) {
+      if (!isPlayer) sync.publish(playerPayload());
+      else sync.publishMessage({ type: 'grid', payload: { gridOn: state.gridOn } });
+    }
+  }
+
+  function applyRemoteGrid(payload) {
+    if (!payload) return;
+    state.gridOn = payload.gridOn !== false;
+    persist();
+    applyGridUi();
+    renderMap();
+    if (!isPlayer && sync) sync.publish(playerPayload());
+  }
+
+  function toggleRoomMaps() {
+    if (isPlayer) return;
+    state.showRoomMaps = !state.showRoomMaps;
+    persist();
+    applyGridUi();
+    renderMap();
+  }
+
   function render() {
     renderFloors();
     renderMap();
     renderConnectorLegend();
     renderPins();
     updateSessionUi();
+    applyGridUi();
     if (!isPlayer && selectedRoom && !els.drawer.classList.contains('hidden')) {
       document.getElementById('drawerStatus').textContent = roomStatus(selectedRoom);
       renderDrawerSplitPins(selectedRoom);
@@ -1471,6 +1607,7 @@
 
     els.viewport.addEventListener('pointerdown', (ev) => {
       dragging = true;
+      mapDragged = false;
       lastX = ev.clientX;
       lastY = ev.clientY;
     });
@@ -1479,6 +1616,7 @@
       const dx = ev.clientX - lastX;
       const dy = ev.clientY - lastY;
       if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+      mapDragged = true;
       const rect = els.viewport.getBoundingClientRect();
       const vb = currentViewBox();
       view.x -= dx * (vb.w / rect.width);
@@ -1489,6 +1627,7 @@
       if (tooltip) tooltip.hide();
     });
     window.addEventListener('pointerup', () => { dragging = false; });
+    window.addEventListener('pointercancel', () => { dragging = false; });
     els.viewport.addEventListener('wheel', (ev) => {
       ev.preventDefault();
       const next = Math.min(3.5, Math.max(0.5, view.scale * (ev.deltaY < 0 ? 1.08 : 0.92)));
@@ -1736,7 +1875,11 @@
       if (!confirm('Reset Castle fog, pins, and revealed secrets? Room notes are kept.')) return;
       const notes = {};
       Object.keys(state.rooms).forEach((id) => { notes[id] = state.rooms[id].notes; });
+      const gridOn = state.gridOn !== false;
+      const showRoomMaps = !!state.showRoomMaps;
       state = defaultState();
+      state.gridOn = gridOn;
+      state.showRoomMaps = showRoomMaps;
       Object.keys(notes).forEach((id) => { state.rooms[id].notes = notes[id]; });
       selectedRoom = null;
       els.drawer.classList.add('hidden');
@@ -1839,11 +1982,22 @@
     battleUi = window.RavenBattleMapUi.createUi({
       isPlayer,
       getSync: () => sync,
+      getGridOn: gridIsOn,
+      onGridToggle: (on) => setGridOn(on),
       onStatus: (msg) => { if (els.syncStatus) els.syncStatus.textContent = msg; },
     });
 
     setupPanZoom();
     if (!isPlayer) bindDm();
+
+    const gridToggle = document.getElementById('btnGridToggle');
+    if (gridToggle) {
+      gridToggle.addEventListener('click', () => setGridOn(!gridIsOn()));
+    }
+    const roomMapsBtn = document.getElementById('btnRoomMaps');
+    if (roomMapsBtn) {
+      roomMapsBtn.addEventListener('click', toggleRoomMaps);
+    }
 
     document.getElementById('btnCloseHandout').addEventListener('click', () => {
       els.handoutModal.classList.add('hidden');
@@ -1857,6 +2011,7 @@
       onState: applyRemote,
       onHandout: applyHandout,
       onBattleMap: (msg) => { if (battleUi) battleUi.applyPlayerBattleMap(msg); },
+      onGrid: applyRemoteGrid,
       onStatus: (msg) => { if (els.syncStatus) els.syncStatus.textContent = msg; },
     });
 

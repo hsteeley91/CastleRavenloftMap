@@ -78,7 +78,7 @@ test.describe('Castle Ravenloft Map', () => {
     await expect(player.getByTestId('room-K7')).toHaveAttribute('data-status', 'current');
     await expect(player.getByTestId('party-pin')).toBeVisible();
 
-    await expect(player.getByTestId('room-K10')).toHaveAttribute('data-status', 'hidden');
+    await expect(player.getByTestId('room-K10')).toHaveCount(0);
     await expect(player.getByTestId('secret-sd-k10-organ')).toHaveCount(0);
     await expect(player.getByTestId('strahd-pin')).toHaveCount(0);
 
@@ -218,7 +218,8 @@ test.describe('Castle Ravenloft Map', () => {
       await expect(player.getByTestId('map-tooltip')).not.toContainText('Secrets');
       await player.screenshot({ path: path.join(ARTIFACTS, 'player_tooltip_' + viewport.name + '.png') });
 
-      await player.getByTestId('room-K10').hover({ force: true });
+      await expect(player.getByTestId('room-K10')).toHaveCount(0);
+      await player.mouse.move(0, 0);
       await expect(player.getByTestId('map-tooltip')).toBeHidden();
       await expect(player.getByTestId('strahd-pin')).toHaveCount(0);
 
@@ -1605,6 +1606,7 @@ test.describe('Castle Ravenloft Map', () => {
       await expect(dm.getByTestId('floor-weeping')).toHaveClass(/active/);
       await expect(dm.getByTestId('connector-conn-K37-K38-secret')).toHaveAttribute('data-discovered', '1');
 
+      await dm.getByRole('button', { name: 'Reset view' }).click();
       await dm.getByTestId('room-K37').click({ force: true });
       await expect(dm.getByTestId('connection-conn-K37-K38-secret')).toBeVisible();
       await dm.getByTestId('toggle-connector-conn-K37-K38-secret').click({ force: true });
@@ -1638,5 +1640,124 @@ test.describe('Castle Ravenloft Map', () => {
       expect(playerErrors, playerErrors.join('\n')).toEqual([]);
       await context.close();
     }
+  });
+
+  test('player view hides unexplored rooms, embeds table maps, and toggles the 5 ft grid', async ({ browser }) => {
+    test.setTimeout(180000);
+    fs.mkdirSync(ARTIFACTS, { recursive: true });
+    const explored = ['K7', 'K8', 'K10', 'K14', 'K15'];
+    const dmSpoilers = ['4 Wyrmlings', '8 Gargoyles', 'Secret DC 20', 'Icon 16d10', 'Illusion', '→ K8', '→ K14', 'Heart AC 15'];
+
+    async function revealRooms(dm, roomIds) {
+      await dm.getByTestId('floor-main').click();
+      for (const roomId of roomIds) {
+        if (await dm.getByTestId('room-drawer').isVisible()) {
+          await dm.locator('#drawerClose').click();
+        }
+        await dm.getByTestId('room-' + roomId).click({ force: true });
+      }
+      if (await dm.getByTestId('room-drawer').isVisible()) {
+        await dm.locator('#drawerClose').click();
+      }
+    }
+
+    const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const dm = await context.newPage();
+    const dmErrors = watchConsole(dm);
+    await clearState(dm);
+    await dm.reload();
+    await expect(dm.getByTestId('castle-map')).toBeVisible();
+    await revealRooms(dm, explored);
+
+    const player = await context.newPage();
+    const playerErrors = watchConsole(player);
+    await player.setViewportSize({ width: 1024, height: 768 });
+    await player.goto('/?mode=player');
+    await expect(player.getByTestId('castle-map')).toBeVisible();
+    await player.getByTestId('floor-main').click();
+
+    await expect(player.getByTestId('room-K9')).toHaveCount(0);
+    await expect(player.getByTestId('room-K11')).toHaveCount(0);
+    await expect(player.locator('#castleMap .fogged')).toHaveCount(0);
+    await expect(player.locator('#castleMap .hidden-room')).toHaveCount(0);
+    await expect(player.getByTestId('room-K9')).toHaveCount(0);
+    const hiddenHit = await player.evaluate(() => {
+      const rooms = Array.from(document.querySelectorAll('#castleMap [data-room-id]'));
+      return rooms.map((node) => node.getAttribute('data-room-id'));
+    });
+    hiddenHit.forEach((id) => {
+      expect(explored).toContain(id);
+    });
+
+    for (const roomId of explored) {
+      await expect(player.getByTestId('room-' + roomId)).toBeVisible();
+      await expect(player.getByTestId('room-' + roomId)).toHaveAttribute('data-status', /explored|current/);
+      const embedded = player.getByTestId('embedded-battle-map-' + roomId);
+      await expect(embedded).toBeVisible();
+      await expect(embedded.getByTestId('battle-grid')).toBeVisible();
+      await expect(embedded.locator('.bm-dm-layer')).toHaveCount(1);
+      await expect(embedded.locator('.bm-dm-layer')).toBeHidden();
+      await expect(player.getByTestId('embedded-battle-map-svg-' + roomId)).toHaveAttribute('data-layer', 'player');
+      await expect(player.getByTestId('embedded-battle-map-svg-' + roomId)).toHaveAttribute('data-embedded', '1');
+      for (const spoiler of dmSpoilers) {
+        await expect(embedded).not.toContainText(spoiler);
+      }
+    }
+
+    const collisions = await player.evaluate(() => {
+      const ids = Array.from(document.querySelectorAll('#castleMap defs [id], #castleMap pattern[id], #castleMap clipPath[id], #castleMap linearGradient[id], #castleMap radialGradient[id], #castleMap filter[id]'))
+        .map((node) => node.id);
+      const unique = new Set(ids);
+      return { count: ids.length, unique: unique.size, ids };
+    });
+    expect(collisions.count).toBeGreaterThan(20);
+    expect(collisions.unique).toBe(collisions.count);
+    expect(collisions.ids.every((id) => /^bm-K(7|8|10|14|15)-/.test(id))).toBeTruthy();
+
+    await expect(player.getByTestId('connector-conn-K7-K8')).toBeVisible();
+    await expect(player.getByTestId('connector-conn-K8-K9')).toHaveCount(0);
+
+    await player.getByRole('button', { name: 'Reset view' }).click();
+    await player.screenshot({ path: path.join(ARTIFACTS, 'player_view_fog_grid_on_ipad.png') });
+
+    await player.getByTestId('btn-grid-toggle').click();
+    await expect(player.getByTestId('btn-grid-toggle')).toHaveText('5 ft Grid: Off');
+    for (const roomId of explored) {
+      await expect(player.getByTestId('embedded-battle-map-' + roomId)).toHaveAttribute('data-grid', 'off');
+      await expect(player.getByTestId('embedded-battle-map-' + roomId).getByTestId('battle-grid')).toBeHidden();
+    }
+    await player.screenshot({ path: path.join(ARTIFACTS, 'player_view_fog_grid_off_ipad.png') });
+
+    await expect(dm.getByTestId('btn-grid-toggle')).toHaveText('5 ft Grid: Off');
+    await player.getByTestId('btn-grid-toggle').click();
+    await expect(player.getByTestId('btn-grid-toggle')).toHaveText('5 ft Grid: On');
+    for (const roomId of explored) {
+      await expect(player.getByTestId('embedded-battle-map-' + roomId).getByTestId('battle-grid')).toBeVisible();
+    }
+
+    await player.getByTestId('room-K10').click();
+    await expect(player.getByTestId('player-battle-map-modal')).toBeVisible();
+    await expect(player.getByTestId('player-battle-map-svg')).toHaveAttribute('data-layer', 'player');
+    await expect(player.getByTestId('player-battle-map-host')).not.toContainText('Secret DC 20');
+    await player.getByTestId('btn-player-battle-grid').click();
+    await expect(player.getByTestId('player-battle-map-svg')).toHaveAttribute('data-grid', 'off');
+    await player.getByTestId('btn-close-player-battle-map').click();
+
+    await dm.getByTestId('btn-grid-toggle').click();
+    await expect(player.getByTestId('btn-grid-toggle')).toHaveText('5 ft Grid: On');
+    await dm.getByTestId('room-K10').click({ force: true });
+    await dm.getByTestId('btn-open-battle-map').click();
+    await dm.getByTestId('btn-show-battle-map').click();
+    await expect(player.getByTestId('player-battle-map-modal')).toBeVisible();
+    await player.getByTestId('btn-close-player-battle-map').click();
+
+    await player.setViewportSize({ width: 1366, height: 768 });
+    await player.getByRole('button', { name: 'Reset view' }).click();
+    await player.getByRole('button', { name: 'Zoom out' }).click();
+    await player.screenshot({ path: path.join(ARTIFACTS, 'player_view_fog_grid_on_desktop.png') });
+
+    expect(dmErrors, dmErrors.join('\n')).toEqual([]);
+    expect(playerErrors, playerErrors.join('\n')).toEqual([]);
+    await context.close();
   });
 });
