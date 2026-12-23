@@ -494,7 +494,7 @@
         { x: 6.85, y: 4, text: 'K83a' },
       ],
       dmBadges: [
-        { x: 6.15, y: 5.55, text: 'K83a tapestry 750 gp', wrap: 12 },
+        { x: 1.45, y: 6.35, text: 'K83a tapestry 750 gp', wrap: 12 },
       ],
     },
 
@@ -559,7 +559,7 @@
       playerNotes: [
         { x: 9, y: 11, text: 'Crypt walks' },
         { x: 2.55, y: 4.15, text: 'K18a shaft' },
-        { x: 2.15, y: 11, text: 'Crypt 1' },
+        { x: 2.55, y: 13.35, text: 'Crypt 1' },
       ],
       exits: [
         { x: 0.7, y: 11, text: '→ K81' },
