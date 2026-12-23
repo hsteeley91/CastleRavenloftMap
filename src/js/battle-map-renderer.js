@@ -3324,26 +3324,36 @@
     const opts = options || {};
     const layer = opts.layer === 'player' ? 'player' : 'dm';
     const showGrid = opts.grid !== false;
-    const key = uid(spec.id || 'bm');
-    const width = PAD_L + spec.cols * SQ + PAD_R;
-    const height = PAD_T + spec.rows * SQ + PAD_B;
+    const chrome = opts.chrome !== false;
+    const key = opts.idPrefix || uid(spec.id || 'bm');
+    const interiorW = spec.cols * SQ;
+    const interiorH = spec.rows * SQ;
+    const width = chrome ? PAD_L + interiorW + PAD_R : interiorW;
+    const height = chrome ? PAD_T + interiorH + PAD_B : interiorH;
     const svg = svgEl('svg', {
       xmlns: NS,
-      viewBox: '0 0 ' + width + ' ' + height,
+      viewBox: chrome ? ('0 0 ' + width + ' ' + height) : (PAD_L + ' ' + PAD_T + ' ' + interiorW + ' ' + interiorH),
       width, height,
       role: 'img',
-      class: 'battle-map-svg',
+      class: 'battle-map-svg' + (chrome ? '' : ' embedded-tile'),
       'data-room-id': spec.id,
       'data-layer': layer,
       'data-grid': showGrid ? 'on' : 'off',
       'data-cols': spec.cols,
       'data-rows': spec.rows,
+      'data-embedded': chrome ? '0' : '1',
       'aria-label': spec.id + ' ' + spec.name + ' battle map',
     });
 
     const paints = buildDefs(svg, key);
-    svg.appendChild(svgEl('rect', { x: 0, y: 0, width, height, fill: '#120e0c' }));
-    drawTitle(svg, spec);
+    if (chrome) {
+      svg.appendChild(svgEl('rect', { x: 0, y: 0, width, height, fill: '#120e0c' }));
+      drawTitle(svg, spec);
+    } else {
+      svg.appendChild(svgEl('rect', {
+        x: gx(0), y: gy(0), width: interiorW, height: interiorH, fill: '#120e0c',
+      }));
+    }
 
     const terrain = svgEl('g', { class: 'bm-terrain' });
     svg.appendChild(terrain);
@@ -3552,9 +3562,25 @@
     }
     svg.appendChild(dm);
 
-    drawCompass(svg, spec);
-    drawScaleBar(svg, spec);
+    if (chrome) {
+      drawCompass(svg, spec);
+      drawScaleBar(svg, spec);
+    }
     return svg;
+  }
+
+  function renderEmbeddedBattleMap(spec, options) {
+    const opts = options || {};
+    return render(spec, {
+      layer: 'player',
+      grid: opts.grid !== false,
+      chrome: false,
+      idPrefix: opts.idPrefix || ('bm-' + (spec.id || 'room')),
+    });
+  }
+
+  function renderTileSvg(spec, options) {
+    return renderEmbeddedBattleMap(spec, options);
   }
 
   function serialize(svg) {
@@ -3576,6 +3602,6 @@
   }
 
   global.RavenBattleMapRenderer = {
-    SQ, PAD_L, PAD_T, render, serialize, setLayer, setGrid,
+    SQ, PAD_L, PAD_T, render, renderEmbeddedBattleMap, renderTileSvg, serialize, setLayer, setGrid,
   };
 })(window);

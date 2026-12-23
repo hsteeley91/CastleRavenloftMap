@@ -35,4 +35,5 @@
     has,
     ids,
   };
+  global.RAVENLOFT_BATTLE_MAPS = global.RAVEN_BATTLE_MAPS;
 })(window);

@@ -7,6 +7,7 @@
     const onState = options.onState || function () {};
     const onHandout = options.onHandout || function () {};
     const onBattleMap = options.onBattleMap || function () {};
+    const onGrid = options.onGrid || function () {};
     const onStatus = options.onStatus || function () {};
     let bc = null;
     let ws = null;
@@ -18,6 +19,7 @@
       if (msg.type === 'state' && role === 'player') onState(msg.payload);
       if ((msg.type === 'handout' || msg.type === 'handout-clear') && role === 'player') onHandout(msg);
       if ((msg.type === 'battle-map' || msg.type === 'battle-map-clear') && role === 'player') onBattleMap(msg);
+      if (msg.type === 'grid') onGrid(msg.payload || {});
       if (msg.type === 'hello' && role === 'dm' && options.getState) {
         publish(options.getState());
       }
@@ -51,6 +53,7 @@
         if (msg.type === 'state' && role === 'player') onState(msg.payload);
         if ((msg.type === 'handout' || msg.type === 'handout-clear') && role === 'player') onHandout(msg);
         if ((msg.type === 'battle-map' || msg.type === 'battle-map-clear') && role === 'player') onBattleMap(msg);
+        if (msg.type === 'grid') onGrid(msg.payload || {});
         if (msg.type === 'need-state' && role === 'dm' && options.getState) {
           ws.send(JSON.stringify({ type: 'state', room, payload: options.getState() }));
         }

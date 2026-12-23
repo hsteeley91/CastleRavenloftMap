@@ -233,6 +233,19 @@ wss.on('connection', (ws) => {
         return;
       }
       room.players.forEach((player) => send(player, { type: msg.type, payload: msg.payload || null }));
+      return;
+    }
+
+    if (msg.type === 'grid') {
+      const room = roomOf(code);
+      const payload = msg.payload || {};
+      if (room.lastState && typeof room.lastState === 'object') {
+        room.lastState.gridOn = payload.gridOn !== false;
+      }
+      if (room.host && room.host !== ws) send(room.host, { type: 'grid', payload });
+      room.players.forEach((player) => {
+        if (player !== ws) send(player, { type: 'grid', payload });
+      });
     }
   });
 

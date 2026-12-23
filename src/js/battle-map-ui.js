@@ -7,7 +7,9 @@
     const isPlayer = !!options.isPlayer;
     const getSync = options.getSync || function () { return null; };
     const onStatus = options.onStatus || function () {};
-    const registry = global.RAVEN_BATTLE_MAPS;
+    const getGridOn = options.getGridOn || function () { return true; };
+    const onGridToggle = options.onGridToggle || function () {};
+    const registry = global.RAVENLOFT_BATTLE_MAPS || global.RAVEN_BATTLE_MAPS;
     const renderer = global.RavenBattleMapRenderer;
 
     const previewCard = document.getElementById('battleMapCard');
@@ -20,12 +22,14 @@
     const layerDmBtn = document.getElementById('btnBattleLayerDm');
     const layerPlayerBtn = document.getElementById('btnBattleLayerPlayer');
     const gridBtn = document.getElementById('btnBattleGrid');
+    const playerGridBtn = document.getElementById('btnPlayerBattleGrid');
     const zoomLabel = document.getElementById('battleZoomLabel');
 
     let currentRoomId = null;
     let currentSvg = null;
+    let playerRoomId = null;
     let layer = 'dm';
-    let gridOn = true;
+    let gridOn = getGridOn();
     let zoom = 1;
     let panX = 0;
     let panY = 0;
@@ -91,13 +95,39 @@
       if (modal) modal.setAttribute('data-layer', layer);
     }
 
-    function setGrid(on) {
-      gridOn = !!on;
-      refreshViewer();
+    function gridLabel(on) {
+      return on ? '5 ft Grid: On' : '5 ft Grid: Off';
+    }
+
+    function syncGridButtons() {
       if (gridBtn) {
         gridBtn.classList.toggle('active', gridOn);
-        gridBtn.textContent = gridOn ? '5 ft Grid On' : '5 ft Grid Off';
+        gridBtn.textContent = gridLabel(gridOn);
       }
+      if (playerGridBtn) {
+        playerGridBtn.classList.toggle('active', gridOn);
+        playerGridBtn.textContent = gridLabel(gridOn);
+      }
+    }
+
+    function applyGridToSvg(svg) {
+      if (!svg || !renderer) return;
+      renderer.setGrid(svg, gridOn);
+    }
+
+    function setGrid(on, fromRemote) {
+      gridOn = !!on;
+      if (!isPlayer) refreshViewer();
+      else if (playerHost) {
+        const svg = playerHost.querySelector('svg');
+        applyGridToSvg(svg);
+      }
+      syncGridButtons();
+      if (!fromRemote) onGridToggle(gridOn);
+    }
+
+    function applyGrid(on) {
+      setGrid(on, true);
     }
 
     function fillPreview(roomId) {
@@ -108,22 +138,20 @@
         return;
       }
       previewCard.classList.remove('hidden');
-      renderInto(previewHost, roomId, 'dm', true);
+      renderInto(previewHost, roomId, 'dm', getGridOn());
     }
 
     function openViewer(roomId) {
       if (isPlayer || !hasMap(roomId) || !modal) return;
       currentRoomId = roomId;
+      gridOn = getGridOn();
       const spec = registry.get(roomId);
       document.getElementById('battleMapModalTitle').textContent = spec.id + ' · ' + spec.name;
       refreshViewer();
       if (layerDmBtn) layerDmBtn.classList.toggle('active', layer === 'dm');
       if (layerPlayerBtn) layerPlayerBtn.classList.toggle('active', layer === 'player');
       if (modal) modal.setAttribute('data-layer', layer);
-      if (gridBtn) {
-        gridBtn.classList.toggle('active', gridOn);
-        gridBtn.textContent = gridOn ? '5 ft Grid On' : '5 ft Grid Off';
-      }
+      syncGridButtons();
       modal.classList.remove('hidden');
       modal.setAttribute('data-room-id', roomId);
       fitView();
@@ -151,7 +179,7 @@
     function showToPlayers() {
       if (!currentRoomId || !registry || !renderer) return;
       const spec = registry.get(currentRoomId);
-      const svg = renderer.render(spec, { layer: 'player', grid: true });
+      const svg = renderer.render(spec, { layer: 'player', grid: getGridOn() });
       renderer.setLayer(svg, 'player');
       const payload = {
         roomId: spec.id,
@@ -164,16 +192,11 @@
       onStatus('Player-safe battle map sent');
     }
 
-    function applyPlayerBattleMap(msg) {
-      if (!isPlayer || !playerModal || !playerHost) return;
-      if (!msg || msg.type === 'battle-map-clear') {
-        playerModal.classList.add('hidden');
-        playerHost.innerHTML = '';
-        return;
-      }
-      const payload = msg.payload || {};
-      if (!payload.svg) return;
-      playerHost.innerHTML = String(payload.svg).replace(/^<\?xml[^>]*>\s*/i, '');
+    function showPlayerSvg(roomId, name, svgMarkup) {
+      if (!playerModal || !playerHost) return;
+      playerRoomId = roomId || null;
+      gridOn = getGridOn();
+      playerHost.innerHTML = String(svgMarkup || '').replace(/^<\?xml[^>]*>\s*/i, '');
       const svg = playerHost.querySelector('svg');
       if (svg) {
         svg.setAttribute('data-testid', 'player-battle-map-svg');
@@ -181,10 +204,33 @@
         svg.removeAttribute('height');
         const dm = svg.querySelector('.bm-dm-layer');
         if (dm) dm.setAttribute('visibility', 'hidden');
+        applyGridToSvg(svg);
       }
       const title = document.getElementById('playerBattleMapTitle');
-      if (title) title.textContent = (payload.roomId || '') + ' · ' + (payload.name || 'Battle Map');
+      if (title) title.textContent = (roomId || '') + ' · ' + (name || 'Battle Map');
+      syncGridButtons();
       playerModal.classList.remove('hidden');
+    }
+
+    function openPlayerViewer(roomId) {
+      if (!isPlayer || !hasMap(roomId) || !registry || !renderer) return;
+      const spec = registry.get(roomId);
+      const svg = renderer.render(spec, { layer: 'player', grid: getGridOn() });
+      renderer.setLayer(svg, 'player');
+      showPlayerSvg(spec.id, spec.name, renderer.serialize(svg));
+    }
+
+    function applyPlayerBattleMap(msg) {
+      if (!isPlayer || !playerModal || !playerHost) return;
+      if (!msg || msg.type === 'battle-map-clear') {
+        playerModal.classList.add('hidden');
+        playerHost.innerHTML = '';
+        playerRoomId = null;
+        return;
+      }
+      const payload = msg.payload || {};
+      if (!payload.svg) return;
+      showPlayerSvg(payload.roomId, payload.name, payload.svg);
     }
 
     function bindViewerControls() {
@@ -251,6 +297,9 @@
           playerModal.classList.add('hidden');
         });
       }
+      if (playerGridBtn) {
+        playerGridBtn.addEventListener('click', () => setGrid(!gridOn));
+      }
     }
 
     if (!isPlayer) bindViewerControls();
@@ -263,8 +312,11 @@
         fillPreview(roomId);
       },
       openViewer,
+      openPlayerViewer,
       closeViewer,
       applyPlayerBattleMap,
+      applyGrid,
+      getGridOn() { return gridOn; },
       decorateRoomNode(node, roomId) {
         if (!node || !hasMap(roomId)) return;
         node.setAttribute('data-has-battle-map', '1');

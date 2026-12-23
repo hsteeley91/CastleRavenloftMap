@@ -85,6 +85,8 @@
           <div class="map-toolbar-actions">
             <div id="connectorLegend" class="connector-legend" data-testid="connector-legend" aria-label="Connector legend"></div>
             <button type="button" id="btnReuniteAllMap" class="hidden" data-testid="btn-reunite-all-map">Reunite All</button>
+            <button type="button" id="btnRoomMaps" class="hidden" data-testid="btn-room-maps">Room Maps: Off</button>
+            <button type="button" id="btnGridToggle" class="active" data-testid="btn-grid-toggle">5 ft Grid: On</button>
             <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
             <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
             <button type="button" id="zoomReset">Reset view</button>
@@ -265,7 +267,7 @@
             <button type="button" id="btnBattleZoomReset" data-testid="btn-battle-zoom-reset">Reset</button>
             <button type="button" id="btnBattleLayerDm" class="active" data-testid="btn-battle-layer-dm">DM Layer</button>
             <button type="button" id="btnBattleLayerPlayer" data-testid="btn-battle-layer-player">Player-Safe Layer</button>
-            <button type="button" id="btnBattleGrid" class="active" data-testid="btn-battle-grid">5 ft Grid On</button>
+            <button type="button" id="btnBattleGrid" class="active" data-testid="btn-battle-grid">5 ft Grid: On</button>
             <button type="button" id="btnShowBattleMap" data-testid="btn-show-battle-map">Show to Players</button>
             <button type="button" id="btnDownloadBattleSvg" data-testid="btn-download-battle-svg">Download SVG</button>
             <button type="button" id="btnCloseBattleMap" data-testid="btn-close-battle-map">Close</button>
@@ -281,7 +283,10 @@
       <div class="battle-map-shell">
         <header class="battle-map-toolbar">
           <h2 id="playerBattleMapTitle">Battle Map</h2>
-          <button type="button" id="btnClosePlayerBattleMap" data-testid="btn-close-player-battle-map">Close</button>
+          <div class="battle-map-controls">
+            <button type="button" id="btnPlayerBattleGrid" class="active" data-testid="btn-player-battle-grid">5 ft Grid: On</button>
+            <button type="button" id="btnClosePlayerBattleMap" data-testid="btn-close-player-battle-map">Close</button>
+          </div>
         </header>
         <div class="player-battle-host" id="playerBattleMapHost" data-testid="player-battle-map-host"></div>
       </div>
