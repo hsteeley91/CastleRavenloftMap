@@ -101,6 +101,13 @@
           <button type="button" id="btnToggleExplored" data-testid="btn-toggle-explored">Toggle Explored</button>
           <button type="button" id="btnHideRoom" data-testid="btn-hide-room">Hide (Re-Fog)</button>
         </div>
+        <section class="battle-map-card hidden" id="battleMapCard" data-testid="battle-map-card">
+          <div class="battle-map-card-head">
+            <h3>Room Battle Map (5 ft grid)</h3>
+            <button type="button" id="btnOpenBattleMap" data-testid="btn-open-battle-map">Open Viewer</button>
+          </div>
+          <button type="button" class="battle-map-preview" id="battleMapPreview" data-testid="battle-map-preview" aria-label="Open room battle map"></button>
+        </section>
         <h3>Exits</h3>
         <div class="pills" id="exitPills"></div>
         <h3>Vertical Stairs</h3>
@@ -227,6 +234,39 @@
         <button type="button" id="btnCloseHandout" data-testid="btn-close-handout">Close</button>
       </div>
     </div>
+
+    <div class="modal hidden battle-map-modal" id="battleMapModal" data-testid="battle-map-modal" data-layer="dm">
+      <div class="battle-map-shell">
+        <header class="battle-map-toolbar">
+          <h2 id="battleMapModalTitle">Room Battle Map</h2>
+          <div class="battle-map-controls">
+            <button type="button" id="btnBattleZoomOut" data-testid="btn-battle-zoom-out">−</button>
+            <span id="battleZoomLabel" data-testid="battle-zoom-label">100%</span>
+            <button type="button" id="btnBattleZoomIn" data-testid="btn-battle-zoom-in">+</button>
+            <button type="button" id="btnBattleZoomReset" data-testid="btn-battle-zoom-reset">Reset</button>
+            <button type="button" id="btnBattleLayerDm" class="active" data-testid="btn-battle-layer-dm">DM Layer</button>
+            <button type="button" id="btnBattleLayerPlayer" data-testid="btn-battle-layer-player">Player-Safe Layer</button>
+            <button type="button" id="btnBattleGrid" class="active" data-testid="btn-battle-grid">5 ft Grid On</button>
+            <button type="button" id="btnShowBattleMap" data-testid="btn-show-battle-map">Show to Players</button>
+            <button type="button" id="btnDownloadBattleSvg" data-testid="btn-download-battle-svg">Download SVG</button>
+            <button type="button" id="btnCloseBattleMap" data-testid="btn-close-battle-map">Close</button>
+          </div>
+        </header>
+        <div class="battle-map-stage" id="battleMapStage" data-testid="battle-map-stage">
+          <div class="battle-map-canvas" id="battleMapCanvas" data-testid="battle-map-canvas"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal hidden battle-map-modal player-battle-modal" id="playerBattleMapModal" data-testid="player-battle-map-modal">
+      <div class="battle-map-shell">
+        <header class="battle-map-toolbar">
+          <h2 id="playerBattleMapTitle">Battle Map</h2>
+          <button type="button" id="btnClosePlayerBattleMap" data-testid="btn-close-player-battle-map">Close</button>
+        </header>
+        <div class="player-battle-host" id="playerBattleMapHost" data-testid="player-battle-map-host"></div>
+      </div>
+    </div>
   </div>
 
   <script src="js/rooms-data.js"></script>
@@ -237,6 +277,10 @@
   <script src="js/tooltips.js"></script>
   <script src="js/session-tracker.js"></script>
   <script src="js/dice.js"></script>
+  <script src="src/data/battle-maps/segment1-walls.js"></script>
+  <script src="src/data/battle-maps/index.js"></script>
+  <script src="src/js/battle-map-renderer.js"></script>
+  <script src="src/js/battle-map-ui.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

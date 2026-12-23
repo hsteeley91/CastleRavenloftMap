@@ -253,3 +253,102 @@ blockquote {
   position: absolute; top: 16px; right: 18px; background: none; border: 0; color: var(--gold-bright); font-size: 2rem; cursor: pointer;
 }
 #handoutImage { max-width: 100%; max-height: 60vh; object-fit: contain; display: block; margin: 8px auto; }
+
+.battle-map-card {
+  margin: 0 0 14px;
+  padding: 10px;
+  background: #16110e;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.battle-map-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.battle-map-card h3 { margin: 0; font-size: 0.95rem; }
+.battle-map-card-head button, .battle-map-controls button, .battle-map-toolbar button {
+  font: inherit;
+  color: var(--text);
+  background: #2b221c;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.battle-map-controls button.active, .battle-map-card-head button:hover, .battle-map-controls button:hover {
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+.battle-map-preview {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--gold);
+  border-radius: 8px;
+  background: #0e0b09;
+  cursor: pointer;
+  overflow: hidden;
+}
+.battle-map-preview svg { width: 100%; height: auto; display: block; pointer-events: none; }
+.battle-map-badge {
+  fill: #c9a15b;
+  stroke: #1a120c;
+  stroke-width: 1;
+  pointer-events: none;
+}
+.battle-map-modal { background: rgba(6, 4, 3, 0.88); z-index: 60; }
+.battle-map-shell {
+  width: min(1280px, 96vw);
+  height: min(92vh, 900px);
+  display: flex;
+  flex-direction: column;
+  background: #120e0c;
+  border: 1px solid var(--gold);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.battle-map-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.battle-map-toolbar h2 { margin: 0; color: var(--gold-bright); font-size: 1.05rem; }
+.battle-map-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#battleZoomLabel { color: var(--gold-bright); min-width: 3.2rem; text-align: center; }
+.battle-map-stage {
+  flex: 1;
+  overflow: hidden;
+  cursor: grab;
+  background:
+    radial-gradient(circle at 20% 10%, rgba(201, 161, 91, 0.08), transparent 30%),
+    #0b0908;
+  touch-action: none;
+}
+.battle-map-stage:active { cursor: grabbing; }
+.battle-map-canvas {
+  transform-origin: 0 0;
+  width: max-content;
+  padding: 16px;
+}
+.battle-map-canvas svg { display: block; max-width: none; }
+.player-battle-host {
+  flex: 1;
+  overflow: auto;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: #0b0908;
+}
+.player-battle-host svg { width: auto; height: auto; max-width: 100%; max-height: calc(92vh - 72px); display: block; }
+.player-mode .battle-map-modal:not(.player-battle-modal),
+.player-mode #battleMapCard { display: none !important; }
+.player-mode .player-battle-modal { display: grid; }
+.player-mode .player-battle-modal.hidden { display: none !important; }

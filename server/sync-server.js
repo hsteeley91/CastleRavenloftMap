@@ -223,6 +223,16 @@ wss.on('connection', (ws) => {
         return;
       }
       room.players.forEach((player) => send(player, { type: msg.type, payload: msg.payload || null }));
+      return;
+    }
+
+    if (msg.type === 'battle-map' || msg.type === 'battle-map-clear') {
+      const room = roomOf(code);
+      if (ws.meta.role !== 'dm' && room.host !== ws) {
+        send(ws, { type: 'error', message: 'Only the host can publish battle maps' });
+        return;
+      }
+      room.players.forEach((player) => send(player, { type: msg.type, payload: msg.payload || null }));
     }
   });
 
