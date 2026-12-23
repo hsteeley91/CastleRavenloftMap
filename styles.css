@@ -131,7 +131,7 @@ blockquote {
 .secrets { color: #f0c9b0; background: #2a1518; padding: 10px; border-radius: 8px; }
 
 .modal {
-  position: fixed; inset: 0; background: rgba(0,0,0,0.62); display: grid; place-items: center; z-index: 20;
+  position: fixed; inset: 0; background: rgba(0,0,0,0.62); display: grid; place-items: center; z-index: 50;
 }
 .modal-card {
   width: min(420px, 92vw); background: #1c1612; border: 1px solid var(--gold); border-radius: 16px;
@@ -224,6 +224,20 @@ blockquote {
 .ref-thumb input { width: 100%; font: inherit; font-size: 0.75rem; background: #1a1410; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px; }
 .ref-thumb .thumb-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .ref-thumb button { font-size: 0.72rem; padding: 4px 7px; }
+
+.encounter-card { width: min(460px, 94vw); }
+.encounter-result { min-height: 4.5rem; margin: 8px 0 14px; }
+.encounter-placeholder { margin: 12px 0; color: var(--muted); }
+.encounter-rolls { margin: 0 0 8px; color: var(--muted); font-size: 0.92rem; }
+.encounter-count {
+  margin: 8px 0 4px;
+  color: var(--gold-bright);
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.encounter-breakdown { margin: 0; color: var(--parchment); font-size: 0.95rem; }
+.encounter-none { margin: 8px 0 0; color: var(--parchment); }
 
 .overlay-card, .recap-card { width: min(560px, 94vw); text-align: left; max-height: 86vh; overflow: auto; }
 .overlay-card h2, .recap-card h2 { text-align: center; }

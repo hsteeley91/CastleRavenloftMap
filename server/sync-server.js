@@ -98,7 +98,8 @@ function markdownFromSession(session) {
   lines.push('## Encounters Rolled');
   lines.push('');
   (recap.encounters || []).forEach((enc, idx) => {
-    lines.push((idx + 1) + '. ' + (enc.timestamp || '') + ' · ' + (enc.text || ''));
+    const summary = enc.text || [enc.resolved, enc.breakdown].filter(Boolean).join(' · ') || enc.formula || '';
+    lines.push((idx + 1) + '. ' + (enc.timestamp || '') + ' · ' + summary);
   });
   lines.push('');
   return lines.join('\n');

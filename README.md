@@ -44,7 +44,8 @@ For a public tunnel, expose port 8787 and put the `wss://` URL in the Sync URL f
 - Strahd pin is DM-only and is stripped from player sync payloads.
 - **Overlay** uploads a per-floor reference map into IndexedDB. Adjust visibility, opacity, scale, and X/Y offset. Images stay in the browser and are never committed to GitHub.
 - Room drawer **Reference Images** accepts file picker, drag-and-drop, or clipboard paste. Thumbnails open a lightbox. **Show to Players** is off until clicked and then sends a compressed handout.
-- **Session Tracker** logs rooms marked Current or newly Explored, DM notes, and encounter rolls. Recap can save to the sync server, copy Markdown for Google Docs, or download JSON/Markdown.
+- **Encounter** rolls the castle check (`d20`, then `d12+d8` on 18+). Creature-count formulas such as `1d4+1` are rolled automatically, and the modal shows the exact enemy total plus the dice breakdown.
+- **Session Tracker** logs rooms marked Current or newly Explored, DM notes, and encounter rolls, including resolved enemy counts. Recap can save to the sync server, copy Markdown for Google Docs, or download JSON/Markdown.
 - Session state autosaves to `localStorage`. **Save Code** copies a `RAVENMAP1:` blob. **Reset Fog** clears exploration after confirmation and keeps room notes.
 
 ## GitHub Pages
@@ -63,4 +64,4 @@ npx playwright install chromium
 npm test
 ```
 
-Playwright covers DM/player BroadcastChannel sync, spoiler hiding, stair jumps, save/restore, tooltips, IndexedDB references, and session export.
+Playwright covers DM/player BroadcastChannel sync, spoiler hiding, stair jumps, save/restore, tooltips, IndexedDB references, session export, and resolved encounter creature counts.

@@ -372,4 +372,104 @@ test.describe('Castle Ravenloft Map', () => {
       server.kill('SIGTERM');
     }
   });
+
+  test('encounter roller resolves creature counts on desktop and mobile', async ({ page }) => {
+    const viewports = [
+      { name: 'desktop', width: 1366, height: 640 },
+      { name: 'mobile', width: 390, height: 844 },
+    ];
+
+    for (const viewport of viewports) {
+      const errors = watchConsole(page);
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await clearState(page);
+      await page.reload();
+      await expect(page.getByTestId('castle-map')).toBeVisible();
+
+      const helper = await page.evaluate(() => {
+        window.RavenDice.forceRolls([3]);
+        const vistani = window.RavenDice.resolveEncounter('1d4+1 Vistani thugs');
+        window.RavenDice.forceRolls([1]);
+        const commoner = window.RavenDice.resolveEncounter('1d4 Barovian commoners');
+        window.RavenDice.forceRolls([4, 3]);
+        const claws = window.RavenDice.resolveEncounter('2d6 crawling claws');
+        const named = window.RavenDice.resolveEncounter('Strahd von Zarovich');
+        return { vistani, commoner, claws, named };
+      });
+      expect(helper.vistani.resolved).toBe('4 Vistani thugs');
+      expect(helper.vistani.breakdown).toBe('1d4+1 → [3]+1 = 4');
+      expect(helper.commoner.resolved).toBe('1 Barovian commoner');
+      expect(helper.claws.resolved).toBe('7 crawling claws');
+      expect(helper.claws.breakdown).toBe('2d6 → [4, 3] = 7');
+      expect(helper.named.resolved).toBe('Strahd von Zarovich');
+      expect(helper.named.breakdown).toBe('');
+
+      await page.evaluate(() => window.RavenDice.forceRolls([20, 12, 2, 3]));
+      await page.getByTestId('btn-encounter').click();
+      await page.getByTestId('btn-roll-encounter').click();
+      await expect(page.getByTestId('encounter-rolls')).toHaveText('d20 = 20 · d12+d8 = 12+2 = 14');
+      await expect(page.getByTestId('encounter-count')).toHaveText('4 Vistani thugs');
+      await expect(page.getByTestId('encounter-breakdown')).toHaveText('1d4+1 → [3]+1 = 4');
+
+      fs.mkdirSync(ARTIFACTS, { recursive: true });
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: path.join(ARTIFACTS, 'encounter_count_modal_' + viewport.name + '_v2.png') });
+
+      await page.getByTestId('btn-close-encounter').click();
+
+      await page.evaluate(() => window.RavenDice.forceRolls([18, 1, 8, 1]));
+      await page.getByTestId('btn-encounter').click();
+      await page.getByTestId('btn-roll-encounter').click();
+      await expect(page.getByTestId('encounter-count')).toHaveText('1 Barovian commoner');
+      await expect(page.getByTestId('encounter-breakdown')).toHaveText('1d4 → [1] = 1');
+      await page.getByTestId('btn-close-encounter').click();
+
+      await page.evaluate(() => window.RavenDice.forceRolls([20, 12, 8]));
+      await page.getByTestId('btn-encounter').click();
+      await page.getByTestId('btn-roll-encounter').click();
+      await expect(page.getByTestId('encounter-count')).toHaveText('Strahd von Zarovich');
+      await expect(page.getByTestId('encounter-breakdown')).toHaveCount(0);
+      await page.getByTestId('btn-close-encounter').click();
+
+      const logged = await page.evaluate(() => window.RAVEN_APP.getSession().encounters);
+      expect(logged).toHaveLength(3);
+      expect(logged[0].enemyCount).toBe(4);
+      expect(logged[0].resolved).toBe('4 Vistani thugs');
+      expect(logged[0].breakdown).toBe('1d4+1 → [3]+1 = 4');
+      expect(logged[0].text).toContain('4 Vistani thugs');
+      expect(logged[0].text).toContain('1d4+1 → [3]+1 = 4');
+      expect(logged[1].resolved).toBe('1 Barovian commoner');
+      expect(logged[2].resolved).toBe('Strahd von Zarovich');
+
+      const markdown = await page.evaluate(() => {
+        const session = window.RAVEN_APP.getSession();
+        const recap = window.RavenSession.buildRecap(session, window.RAVEN_APP.getState().rooms, window.CASTLE_DATA.ROOM_BY_ID, window.CASTLE_DATA.FLOORS);
+        return {
+          markdown: window.RavenSession.toMarkdown(recap),
+          json: JSON.stringify(recap),
+        };
+      });
+      expect(markdown.markdown).toContain('4 Vistani thugs');
+      expect(markdown.markdown).toContain('1d4+1 → [3]+1 = 4');
+      expect(markdown.markdown).toContain('1 Barovian commoner');
+      expect(markdown.json).toContain('"enemyCount":4');
+      expect(markdown.json).toContain('1d4+1 → [3]+1 = 4');
+
+      const mobile = viewport.width <= 980;
+      if (mobile) {
+        await page.getByTestId('btn-session').click();
+        await page.getByTestId('btn-open-recap-mobile').click();
+      } else {
+        await page.getByTestId('btn-open-recap').click();
+      }
+      await expect(page.getByTestId('recap-modal')).toBeVisible();
+      await expect(page.getByTestId('recap-encounters')).toContainText('4 Vistani thugs');
+      await expect(page.getByTestId('recap-encounters')).toContainText('1d4+1 → [3]+1 = 4');
+      await expect(page.getByTestId('recap-encounters')).toContainText('1 Barovian commoner');
+      await expect(page.getByTestId('recap-encounters')).toContainText('Strahd von Zarovich');
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: path.join(ARTIFACTS, 'encounter_count_recap_' + viewport.name + '_v2.png') });
+      expect(errors, errors.join('\n')).toEqual([]);
+    }
+  });
 });
