@@ -494,7 +494,7 @@
         { x: 6.85, y: 4, text: 'K83a' },
       ],
       dmBadges: [
-        { x: 1.45, y: 6.35, text: 'K83a tapestry 750 gp', wrap: 12 },
+        { x: 1.35, y: 5.15, text: 'K83a tapestry 750 gp', wrap: 12 },
       ],
     },
 
@@ -672,7 +672,7 @@
         { x: 3.85, y: 5.15, w: 3.3, h: 1.25, black: true },
       ],
       playerNotes: [
-        { x: 5.5, y: 4.35, text: 'Dirt floor' },
+        { x: 4.35, y: 4.35, text: 'Dirt floor' },
         { x: 5.5, y: 6.55, text: 'Black coffin' },
         { x: 5.5, y: 9.55, text: 'South alcoves' },
       ],
