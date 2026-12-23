@@ -574,4 +574,130 @@ test.describe('Castle Ravenloft Map', () => {
       await context.close();
     }
   });
+
+  test('split player pins can be recalled to the party pin', async ({ browser }) => {
+    test.setTimeout(120000);
+    const viewports = [
+      { name: 'desktop', width: 1366, height: 640 },
+      { name: 'mobile', width: 390, height: 844 },
+    ];
+    fs.mkdirSync(ARTIFACTS, { recursive: true });
+
+    async function closeDrawer(dm) {
+      if (await dm.getByTestId('room-drawer').isVisible()) {
+        await dm.locator('#drawerClose').click();
+        await expect(dm.getByTestId('room-drawer')).toBeHidden();
+      }
+    }
+
+    async function revealRoom(dm, roomId) {
+      await closeDrawer(dm);
+      await dm.getByTestId('room-' + roomId).click();
+      await closeDrawer(dm);
+    }
+
+    async function placeSplitPin(dm, name, roomId, mobile) {
+      await closeDrawer(dm);
+      if (mobile) {
+        await dm.getByTestId('btn-pins').click();
+        await expect(dm.getByTestId('pins-modal')).toBeVisible();
+        await dm.getByTestId('modal-pinbtn-' + name).click();
+      } else {
+        await dm.getByTestId('pinbtn-' + name).click();
+      }
+      await dm.getByTestId('room-' + roomId).click();
+      await expect(dm.getByTestId('pin-' + name)).toBeVisible();
+    }
+
+    for (const viewport of viewports) {
+      const mobile = viewport.width <= 980;
+      const context = await browser.newContext({ viewport });
+      const dm = await context.newPage();
+      const dmErrors = watchConsole(dm);
+      await dm.setViewportSize(viewport);
+      await clearState(dm);
+      await dm.reload();
+      await dm.getByTestId('floor-main').click();
+
+      const player = await context.newPage();
+      const playerErrors = watchConsole(player);
+      await player.setViewportSize(viewport);
+      await player.goto('/?mode=player');
+      await expect(player.getByTestId('castle-map')).toBeVisible();
+
+      await revealRoom(dm, 'K7');
+      await closeDrawer(dm);
+      await dm.getByTestId('room-K7').click();
+      await expect(dm.getByTestId('party-pin')).toBeVisible();
+      await expect(player.getByTestId('party-pin')).toBeVisible();
+
+      await revealRoom(dm, 'K8');
+      await revealRoom(dm, 'K9');
+
+      await placeSplitPin(dm, 'Ismark', 'K8', mobile);
+      await placeSplitPin(dm, 'Dina', 'K9', mobile);
+      await expect(player.getByTestId('pin-Ismark')).toBeVisible();
+      await expect(player.getByTestId('pin-Dina')).toBeVisible();
+      await expect(dm.getByTestId('party-pin')).toBeVisible();
+      await expect(player.getByTestId('party-pin')).toBeVisible();
+
+      if (!mobile) {
+        await expect(dm.getByTestId('recall-Ismark')).toBeVisible();
+        await expect(dm.getByTestId('recall-Dina')).toBeVisible();
+        await expect(dm.getByTestId('btn-reunite-all')).toBeVisible();
+      }
+      await expect(dm.getByTestId('btn-reunite-all-map')).toBeVisible();
+
+      await dm.getByTestId('pin-Ismark').hover();
+      await expect(dm.getByTestId('map-tooltip')).toContainText('Recall to Party');
+
+      await dm.screenshot({ path: path.join(ARTIFACTS, 'split_pins_before_recall_' + viewport.name + '.png') });
+
+      if (mobile) {
+        await dm.getByTestId('pin-Ismark').click();
+        await expect(dm.getByTestId('drawer-split-pins')).toBeVisible();
+        await expect(dm.getByTestId('drawer-recall-Ismark')).toBeVisible();
+        await dm.getByTestId('drawer-recall-Ismark').click();
+      } else {
+        await dm.getByTestId('recall-Ismark').click();
+      }
+
+      await expect(dm.getByTestId('pin-Ismark')).toHaveCount(0);
+      await expect(player.getByTestId('pin-Ismark')).toHaveCount(0);
+      await expect(dm.getByTestId('pin-Dina')).toBeVisible();
+      await expect(player.getByTestId('pin-Dina')).toBeVisible();
+      await expect(dm.getByTestId('party-pin')).toBeVisible();
+      await expect(player.getByTestId('party-pin')).toBeVisible();
+
+      const afterRecall = await dm.evaluate(() => JSON.parse(localStorage.getItem('ravenloft-map-v1')));
+      expect(afterRecall.pins.Ismark.enabled).toBeFalsy();
+      expect(afterRecall.pins.Ismark.roomId).toBeFalsy();
+      expect(afterRecall.pins.Dina.enabled).toBeTruthy();
+      expect(afterRecall.pins.party.roomId).toBe('K7');
+
+      await closeDrawer(dm);
+      if (mobile) {
+        await dm.getByTestId('btn-reunite-all-map').click();
+      } else {
+        await dm.getByTestId('btn-reunite-all').click();
+      }
+
+      await expect(dm.getByTestId('pin-Dina')).toHaveCount(0);
+      await expect(player.getByTestId('pin-Dina')).toHaveCount(0);
+      await expect(dm.getByTestId('pin-Ismark')).toHaveCount(0);
+      await expect(player.getByTestId('pin-Ismark')).toHaveCount(0);
+      await expect(dm.getByTestId('party-pin')).toBeVisible();
+      await expect(player.getByTestId('party-pin')).toBeVisible();
+      await expect(dm.getByTestId('btn-reunite-all-map')).toBeHidden();
+
+      const afterReunite = await dm.evaluate(() => JSON.parse(localStorage.getItem('ravenloft-map-v1')));
+      expect(afterReunite.pins.Dina.enabled).toBeFalsy();
+      expect(afterReunite.pins.party.roomId).toBe('K7');
+
+      await dm.screenshot({ path: path.join(ARTIFACTS, 'split_pins_reunited_' + viewport.name + '.png') });
+      expect(dmErrors, dmErrors.join('\n')).toEqual([]);
+      expect(playerErrors, playerErrors.join('\n')).toEqual([]);
+      await context.close();
+    }
+  });
 });

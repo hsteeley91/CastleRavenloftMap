@@ -40,7 +40,7 @@ For a public tunnel, expose port 8787 and put the `wss://` URL in the Sync URL f
 - Hover, focus, or long-press a room, stair badge, or pin for a tooltip. Player View tooltips appear only on revealed rooms and player-visible pins.
 - The room drawer can Set Current & Reveal, Toggle Explored, Hide, and reveal secret doors or traps independently.
 - Stair pills jump to the destination floor and room, and the player map follows when Follow DM is on.
-- Party pin plus optional pins for Ismark, Dina, Justinia, Topsy, Cliagh, Vito, and Ireena.
+- Party pin plus optional split pins for Ismark, Dina, Justinia, Topsy, Cliagh, Vito, and Ireena. Recall a split pin with the × / **Recall to Party** control on the pin list, in the room drawer, or on the map (right-click, Shift-click, or the × chip). **Reunite All** sends every split player back to the party pin.
 - Strahd pin is DM-only and is stripped from player sync payloads.
 - **Overlay** uploads a per-floor reference map into IndexedDB. Adjust visibility, opacity, scale, and X/Y offset. Images stay in the browser and are never committed to GitHub.
 - Room drawer **Reference Images** accepts file picker, drag-and-drop, or clipboard paste. Thumbnails open a lightbox. **Show to Players** is off until clicked and then sends a compressed handout.
@@ -65,4 +65,4 @@ npx playwright install chromium
 npm test
 ```
 
-Playwright covers DM/player BroadcastChannel sync, spoiler hiding, stair jumps, save/restore, tooltips, IndexedDB references, session export, resolved encounter creature counts, and Segment 1 battle maps.
+Playwright covers DM/player BroadcastChannel sync, spoiler hiding, stair jumps, save/restore, tooltips, IndexedDB references, session export, resolved encounter creature counts, Segment 1 battle maps, and split-pin recall.

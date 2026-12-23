@@ -20,6 +20,7 @@
       <nav class="floor-nav" id="floorNav" aria-label="Castle floors"></nav>
       <div class="top-actions" id="dmActions">
         <button type="button" id="btnEncounter" data-testid="btn-encounter">Encounter</button>
+        <button type="button" id="btnPins" data-testid="btn-pins">Pins</button>
         <button type="button" id="btnSession" data-testid="btn-session">Session</button>
         <button type="button" id="btnOverlay" data-testid="btn-overlay">Overlay</button>
         <button type="button" id="btnHost" data-testid="btn-host">Host Session</button>
@@ -43,6 +44,7 @@
       <aside class="dm-rail" id="dmRail">
         <section>
           <h2>Party Pins</h2>
+          <p class="hint">Split a player onto a room, then recall them to the party pin.</p>
           <div id="pinList" class="pin-list"></div>
         </section>
         <section>
@@ -80,7 +82,8 @@
       <section class="map-wrap" id="mapWrap">
         <div class="map-toolbar">
           <span id="floorTitle">Main Floor</span>
-          <div>
+          <div class="map-toolbar-actions">
+            <button type="button" id="btnReuniteAllMap" class="hidden" data-testid="btn-reunite-all-map">Reunite All</button>
             <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
             <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
             <button type="button" id="zoomReset">Reset view</button>
@@ -108,6 +111,10 @@
           </div>
           <button type="button" class="battle-map-preview" id="battleMapPreview" data-testid="battle-map-preview" aria-label="Open room battle map"></button>
         </section>
+        <div id="drawerSplitPins" class="drawer-split-pins hidden" data-testid="drawer-split-pins">
+          <h3>Split pins in this room</h3>
+          <div id="drawerSplitPinList" class="pin-list"></div>
+        </div>
         <h3>Exits</h3>
         <div class="pills" id="exitPills"></div>
         <h3>Vertical Stairs</h3>
@@ -133,6 +140,15 @@
         <div class="ref-thumbs" id="roomImageThumbs" data-testid="room-image-thumbs"></div>
       </aside>
     </main>
+
+    <div class="modal hidden" id="pinsModal" data-testid="pins-modal">
+      <div class="modal-card overlay-card">
+        <h2>Party Pins</h2>
+        <p class="hint">Choose a player, then click a room to split them. Recall sends them back to the party pin.</p>
+        <div id="pinListModal" class="pin-list"></div>
+        <button type="button" id="btnClosePins" data-testid="btn-close-pins">Close</button>
+      </div>
+    </div>
 
     <div class="modal hidden" id="hostModal" data-testid="host-modal">
       <div class="modal-card">
