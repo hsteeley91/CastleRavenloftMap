@@ -83,6 +83,7 @@
         <div class="map-toolbar">
           <span id="floorTitle">Main Floor</span>
           <div class="map-toolbar-actions">
+            <div id="connectorLegend" class="connector-legend" data-testid="connector-legend" aria-label="Connector legend"></div>
             <button type="button" id="btnReuniteAllMap" class="hidden" data-testid="btn-reunite-all-map">Reunite All</button>
             <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
             <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
@@ -104,6 +105,8 @@
           <button type="button" id="btnToggleExplored" data-testid="btn-toggle-explored">Toggle Explored</button>
           <button type="button" id="btnHideRoom" data-testid="btn-hide-room">Hide (Re-Fog)</button>
         </div>
+        <h3>Connections</h3>
+        <div id="connectionList" class="connection-list" data-testid="connection-list"></div>
         <section class="battle-map-card hidden" id="battleMapCard" data-testid="battle-map-card">
           <div class="battle-map-card-head">
             <h3>Room Battle Map (5 ft grid)</h3>
@@ -287,6 +290,7 @@
 
   <script src="js/rooms-data.js"></script>
   <script src="js/maps.js"></script>
+  <script src="js/connectors.js"></script>
   <script src="js/qrcode.js"></script>
   <script src="js/sync.js"></script>
   <script src="js/reference-store.js"></script>

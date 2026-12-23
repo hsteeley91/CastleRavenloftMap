@@ -8,7 +8,7 @@ Live site (after Pages is enabled): [https://hsteeley91.github.io/CastleRavenlof
 
 - Static frontend at the repo root: `index.html`, `styles.css`, `app.js`, `js/` data files, and `src/` battle-map modules. No build step.
 - **DM View** (default): all 9 floors, rooms `K1`–`K88`, fog states, room drawer, party pins, Strahd pin, encounter roller, tooltips, local reference images, and a session tracker.
-- **Player View**: `?mode=player` or the one-tap Player View button. Touch pan/pinch zoom, Follow DM, player-safe tooltips, no DM secrets.
+- **Player View**: `?mode=player` or the one-tap Player View button. Touch pan/pinch zoom, Follow DM, player-safe tooltips, no DM secrets. Players only see connectors the DM has discovered.
 - Same-browser live preview through `BroadcastChannel` (two tabs, no server).
 - Optional LAN/tunnel sync through `server/sync-server.js`, including session export to `sessions/`.
 
@@ -37,7 +37,9 @@ For a public tunnel, expose port 8787 and put the `wss://` URL in the Sync URL f
 ## DM controls
 
 - Click a room to cycle **Hidden → Explored → Current**. A third click re-fogs it.
-- Hover, focus, or long-press a room, stair badge, or pin for a tooltip. Player View tooltips appear only on revealed rooms and player-visible pins.
+- Floor maps draw room-to-room connectors. Gold lines are ordinary passages; magenta lines marked **S** are secret doors or hidden trapdoors. Click a connector, or use the room drawer **Connections** list, to reveal or hide it for players.
+- When both ends of a normal passage are revealed, that connector is discovered automatically. Secret connectors stay hidden until the DM reveals that specific passage.
+- Hover, focus, or long-press a room, stair badge, pin, or connector for a tooltip. Player View tooltips appear only on revealed rooms and player-visible pins.
 - The room drawer can Set Current & Reveal, Toggle Explored, Hide, and reveal secret doors or traps independently.
 - Stair pills jump to the destination floor and room, and the player map follows when Follow DM is on.
 - Party pin plus optional split pins for Ismark, Dina, Justinia, Topsy, Cliagh, Vito, and Ireena. Recall a split pin with the × / **Recall to Party** control on the pin list, in the room drawer, or on the map (right-click, Shift-click, or the × chip). **Reunite All** sends every split player back to the party pin.
@@ -65,4 +67,4 @@ npx playwright install chromium
 npm test
 ```
 
-Playwright covers DM/player BroadcastChannel sync, spoiler hiding, stair jumps, save/restore, tooltips, IndexedDB references, session export, resolved encounter creature counts, Segment 1–5 battle maps, and split-pin recall.
+Playwright covers DM/player BroadcastChannel sync, spoiler hiding, stair jumps, save/restore, tooltips, IndexedDB references, session export, resolved encounter creature counts, Segment 1–5 battle maps, split-pin recall, and room-to-room connector discovery.
