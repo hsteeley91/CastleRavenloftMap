@@ -1,0 +1,648 @@
+/* Segment 5: Spires of Ravenloft (K47–K60 + K60a). Coordinates are 5-ft squares. */
+(function (global) {
+  const maps = {
+    K47: {
+      id: 'K47',
+      name: 'Portrait of Strahd',
+      segment: 5,
+      cols: 8,
+      rows: 8,
+      floor: 'masonry',
+      regions: [
+        { x: 3, y: 2, w: 2, h: 4, floor: 'flagstone' },
+      ],
+      carpets: [{ x: 3.15, y: 4.85, w: 1.7, h: 0.95 }],
+      walls: [
+        { x: 2.55, y: 1.55, w: 2.9, h: 0.45 },
+        { x: 2.55, y: 6, w: 2.9, h: 0.45 },
+        { x: 2.55, y: 1.55, w: 0.45, h: 1.55 },
+        { x: 2.55, y: 4.55, w: 0.45, h: 1.9 },
+        { x: 5, y: 1.55, w: 0.45, h: 4.9 },
+      ],
+      doors: [
+        { x: 2.52, y: 3.25, w: 0.28, h: 1.15, facing: 'west', iron: true },
+      ],
+      trapdoors: [{ x: 3.15, y: 3.35, w: 0.8, h: 0.8 }],
+      portraits: [{ x: 3.25, y: 1.62, w: 1.5, h: 0.32 }],
+      spirals: [{ cx: 6.35, cy: 2.15, rOuter: 1.05, rInner: 0.36, steps: 12 }],
+      stairs: [{ x: 3.25, y: 6.15, w: 1.5, h: 0.85, dir: 'down', steps: 4 }],
+      torches: [{ x: 4, y: 3.9, r: 1.6 }],
+      playerNotes: [
+        { x: 3.35, y: 2.85, text: 'Portrait' },
+        { x: 4.15, y: 5.15, text: 'Rug' },
+        { x: 3.55, y: 3.75, text: 'Trapdoor' },
+      ],
+      exits: [
+        { x: 1.45, y: 3.8, text: '→ K48' },
+        { x: 6.35, y: 0.85, text: '↑ K48' },
+        { x: 5.15, y: 7.25, text: '↓ K20' },
+        { x: 6.7, y: 4.15, text: '→ K49' },
+      ],
+      dmBadges: [
+        { x: 6.7, y: 5.95, text: 'Rug of Smothering' },
+        { x: 6.85, y: 2.45, text: 'Guardian Portrait' },
+        { x: 1.3, y: 6.85, text: 'Trapdoor → 170-ft K31a shaft / elevator', wrap: 16 },
+      ],
+    },
+
+    K48: {
+      id: 'K48',
+      name: 'Offstair',
+      segment: 5,
+      cols: 8,
+      rows: 8,
+      floor: 'masonry',
+      circles: [{ cx: 4, cy: 4, r: 2.05, floor: 'flagstone' }],
+      rings: [{ cx: 4, cy: 4, rOuter: 2.5, rInner: 2.05 }],
+      spirals: [{ cx: 4, cy: 4, rOuter: 1.95, rInner: 0.55, steps: 16 }],
+      columns: [{ x: 4, y: 4, r: 0.42 }],
+      cobwebs: [
+        { x: 2.15, y: 2.2, r: 0.85 },
+        { x: 5.85, y: 2.25, r: 0.8 },
+        { x: 2.2, y: 5.85, r: 0.8 },
+        { x: 5.8, y: 5.8, r: 0.75 },
+      ],
+      mists: [{ x: 4, y: 4, rx: 1.6, ry: 1.6, opacity: 0.4 }],
+      playerNotes: [{ x: 4, y: 6.45, text: 'Spiral stair' }],
+      exits: [
+        { x: 6.85, y: 4, text: '→ K47' },
+        { x: 1.15, y: 4, text: '→ K53' },
+        { x: 4, y: 7.25, text: '→ K54' },
+        { x: 4, y: 0.85, text: '↑ K57' },
+      ],
+      dmBadges: [],
+    },
+
+    K49: {
+      id: 'K49',
+      name: 'Lounge',
+      segment: 5,
+      cols: 10,
+      rows: 9,
+      floor: 'oak',
+      regions: [
+        { x: 1.35, y: 1.7, w: 7.3, h: 5.5, floor: 'oak' },
+      ],
+      curvedWalls: [
+        { cx: 4.6, cy: 4.5, rOuter: 3.55, rInner: 3.12, startDeg: 145, endDeg: 215 },
+      ],
+      walls: [
+        { x: 1.55, y: 1.25, w: 6.9, h: 0.45 },
+        { x: 1.55, y: 7.2, w: 6.9, h: 0.45 },
+        { x: 8.45, y: 1.25, w: 0.45, h: 2.15 },
+        { x: 8.45, y: 5.55, w: 0.45, h: 2.1 },
+        { x: 1.15, y: 1.25, w: 0.45, h: 1.55 },
+        { x: 1.15, y: 6.15, w: 0.45, h: 1.5 },
+      ],
+      latticeWindows: [
+        { x: 0.72, y: 2.55, w: 0.32, h: 1.15, light: true, lightDx: 22, lightRx: 1.6, lightRy: 1.1 },
+        { x: 0.55, y: 4.05, w: 0.32, h: 1.15, light: true, lightDx: 24, lightRx: 1.7, lightRy: 1.15 },
+        { x: 0.72, y: 5.55, w: 0.32, h: 1.15, light: true, lightDx: 22, lightRx: 1.6, lightRy: 1.1 },
+      ],
+      ceilingBeams: [
+        { x: 1.7, y: 2.55, w: 6.5, h: 0.16 },
+        { x: 1.7, y: 4.35, w: 6.5, h: 0.16 },
+        { x: 1.7, y: 6.15, w: 6.5, h: 0.16 },
+      ],
+      bookshelves: [{ x: 7.85, y: 3.55, w: 0.42, h: 1.85 }],
+      doors: [
+        { x: 8.52, y: 2.55, w: 0.28, h: 0.85, facing: 'east' },
+        { x: 8.52, y: 5.55, w: 0.28, h: 0.85, facing: 'east' },
+        { x: 1.12, y: 3.95, w: 0.28, h: 1.05, facing: 'west' },
+      ],
+      divans: [
+        { x: 2.55, y: 3.15, w: 1.85, h: 0.75 },
+        { x: 4.85, y: 5.15, w: 1.85, h: 0.75 },
+      ],
+      armchairs: [
+        { x: 2.65, y: 5.25, w: 0.75, h: 0.75 },
+        { x: 5.55, y: 3.15, w: 0.75, h: 0.75 },
+      ],
+      lanterns: [
+        { x: 3.15, y: 2.85 },
+        { x: 5.15, y: 4.45 },
+        { x: 6.85, y: 5.85 },
+      ],
+      playerNotes: [
+        { x: 4.7, y: 4.35, text: 'Lounge' },
+        { x: 7.55, y: 4.45, text: 'Bookcase' },
+        { x: 1.55, y: 4.55, text: 'Windows' },
+      ],
+      exits: [
+        { x: 0.7, y: 5.85, text: '→ K47' },
+        { x: 9.25, y: 2.95, text: '→ K50' },
+        { x: 9.25, y: 6, text: '→ K50' },
+      ],
+      dmFigures: [{ x: 4.85, y: 3.85, kind: 'npc' }],
+      dmBadges: [
+        { x: 3.15, y: 8.25, text: 'Escher (vampire spawn · 150 gp ring, 750 gp pendant)', wrap: 22 },
+        { x: 2.55, y: 0.7, text: 'Flees out window → K53', wrap: 16 },
+        { x: 8.15, y: 8.25, text: 'Open window: 50% spawn', wrap: 14 },
+      ],
+    },
+
+    K50: {
+      id: 'K50',
+      name: 'Guest Room',
+      segment: 5,
+      cols: 10,
+      rows: 9,
+      floor: 'oak',
+      regions: [
+        { x: 1.5, y: 1.7, w: 7, h: 5.5, floor: 'oak' },
+      ],
+      walls: [
+        { x: 1.05, y: 1.25, w: 7.9, h: 0.45 },
+        { x: 1.05, y: 7.2, w: 7.9, h: 0.45 },
+        { x: 1.05, y: 1.25, w: 0.45, h: 2.35 },
+        { x: 1.05, y: 5.15, w: 0.45, h: 2.5 },
+        { x: 8.5, y: 1.25, w: 0.45, h: 2.55 },
+        { x: 8.5, y: 5.35, w: 0.45, h: 2.3 },
+      ],
+      doors: [
+        { x: 1.02, y: 3.75, w: 0.28, h: 1.25, facing: 'west', iron: true },
+        { x: 8.58, y: 3.95, w: 0.28, h: 0.85, facing: 'east' },
+      ],
+      fourPosterBeds: [{ x: 3.55, y: 3.15, w: 2.7, h: 2.35 }],
+      divans: [
+        { x: 1.7, y: 2.05, w: 1.7, h: 0.7 },
+        { x: 6.55, y: 2.05, w: 1.7, h: 0.7 },
+        { x: 1.7, y: 6.15, w: 1.7, h: 0.7 },
+        { x: 6.55, y: 6.15, w: 1.7, h: 0.7 },
+      ],
+      curtains: [{ x: 3.85, y: 2.95, w: 2.15, h: 0.28, crimson: true }],
+      lanterns: [{ x: 5, y: 4.3 }],
+      playerNotes: [
+        { x: 4.9, y: 5.75, text: 'Canopy bed' },
+        { x: 2.55, y: 2.55, text: 'Divan' },
+      ],
+      exits: [
+        { x: 0.7, y: 4.35, text: '→ K49' },
+        { x: 9.3, y: 4.35, text: '→ K51' },
+      ],
+      dmBadges: [
+        { x: 5, y: 0.7, text: 'Safe by day · night rest: 1d4 Barovian witches (K56)', wrap: 24 },
+        { x: 5, y: 8.25, text: 'Gas-chest victims left here', wrap: 18 },
+      ],
+    },
+
+    K51: {
+      id: 'K51',
+      name: 'Closet',
+      segment: 5,
+      cols: 8,
+      rows: 8,
+      floor: 'oak',
+      regions: [
+        { x: 2.5, y: 2.5, w: 3, h: 3, floor: 'oak' },
+      ],
+      panels: [{ x: 2.5, y: 2.5, w: 3, h: 3 }],
+      walls: [
+        { x: 2.05, y: 2.05, w: 3.9, h: 0.45 },
+        { x: 2.05, y: 5.5, w: 3.9, h: 0.45 },
+        { x: 2.05, y: 2.05, w: 0.45, h: 3.9 },
+        { x: 5.5, y: 2.05, w: 0.45, h: 1.35 },
+        { x: 5.5, y: 4.55, w: 0.45, h: 1.4 },
+      ],
+      doors: [{ x: 5.58, y: 3.5, w: 0.28, h: 0.95, facing: 'east' }],
+      hooks: [{ x: 2.7, y: 5.15, w: 2.5, n: 5 }],
+      cloaks: [{ x: 4, y: 4.85 }],
+      cobwebs: [{ x: 2.85, y: 2.85, r: 0.7 }],
+      secretTrapdoors: [{ x: 3.6, y: 3.15, w: 0.8, h: 0.8 }],
+      playerNotes: [
+        { x: 4, y: 4.2, text: 'Closet' },
+        { x: 4, y: 5.85, text: 'Black cloak' },
+      ],
+      exits: [{ x: 6.85, y: 4, text: '→ K50' }],
+      dmBadges: [
+        { x: 4, y: 0.85, text: 'Ceiling Secret Trapdoor → K55 (DC 13 Percep · pull cloaked hook)', wrap: 22 },
+      ],
+    },
+
+    K52: {
+      id: 'K52',
+      name: 'Smokestack',
+      segment: 5,
+      cols: 8,
+      rows: 8,
+      floor: 'slate',
+      wet: true,
+      rain: true,
+      lightning: true,
+      roofRidges: [{ x1: 0.4, y1: 4, x2: 7.6, y2: 4 }],
+      missingTiles: [
+        { x: 1.35, y: 2.15 },
+        { x: 6.15, y: 5.55 },
+        { x: 2.05, y: 6.15 },
+      ],
+      smokestacks: [{ cx: 4, cy: 4, r: 0.5 }],
+      smokeHazes: [{ x: 4.35, y: 3.15, rx: 1.4, ry: 1.1, opacity: 0.7 }],
+      playerNotes: [
+        { x: 4, y: 5.35, text: 'Smokestack' },
+        { x: 1.55, y: 1.35, text: 'Slate roof' },
+      ],
+      exits: [
+        { x: 2.15, y: 7.25, text: '→ K53' },
+        { x: 4, y: 0.75, text: '↑ K60' },
+        { x: 0.85, y: 4, text: '↓ K21' },
+      ],
+      dmBadges: [
+        { x: 6.15, y: 6.55, text: '60-ft shaft → K37 hearth (1d6 fire/turn)', wrap: 16 },
+      ],
+    },
+
+    K53: {
+      id: 'K53',
+      name: 'Rooftop',
+      segment: 5,
+      cols: 14,
+      rows: 8,
+      floor: 'cliff',
+      wet: true,
+      rain: true,
+      lightning: true,
+      regions: [
+        { x: 1, y: 1, w: 12, h: 6, floor: 'slate' },
+      ],
+      drops: [
+        { x: 0.15, y: 0.25, w: 13.7, h: 0.7 },
+        { x: 0.15, y: 7.05, w: 13.7, h: 0.7 },
+        { x: 0.15, y: 0.25, w: 0.8, h: 7.5 },
+        { x: 13.05, y: 0.25, w: 0.8, h: 7.5 },
+      ],
+      roofRidges: [{ x1: 1.15, y1: 4, x2: 12.85, y2: 4 }],
+      missingTiles: [
+        { x: 3.15, y: 2.35 },
+        { x: 6.55, y: 5.15 },
+        { x: 9.85, y: 2.55 },
+        { x: 4.75, y: 5.45 },
+      ],
+      gargoyles: [
+        { x: 1.35, y: 4 },
+        { x: 12.65, y: 4 },
+      ],
+      windStreaks: [
+        { x: 4.2, y: 2.1, n: 6 },
+        { x: 9.4, y: 4.6, n: 6 },
+      ],
+      playerNotes: [
+        { x: 7, y: 3.15, text: 'Keep roof' },
+        { x: 7, y: 5.15, text: 'Ridge' },
+        { x: 1.35, y: 6.55, text: 'Drop' },
+      ],
+      exits: [
+        { x: 1.35, y: 1.35, text: '→ K52' },
+        { x: 12.65, y: 6.55, text: '→ K54' },
+        { x: 7, y: 0.55, text: '40 ft K46' },
+      ],
+      dmBadges: [
+        { x: 7, y: 7.35, text: 'DC 15 Acrob (auto crawl) · fail by 5+ = 40-ft fall to K46', wrap: 28 },
+      ],
+    },
+
+    K54: {
+      id: 'K54',
+      name: 'Familiar Room',
+      segment: 5,
+      cols: 8,
+      rows: 8,
+      floor: 'oak',
+      regions: [
+        { x: 2, y: 2, w: 4, h: 4, floor: 'oak' },
+      ],
+      walls: [
+        { x: 1.55, y: 1.55, w: 4.9, h: 0.45 },
+        { x: 1.55, y: 6, w: 1.55, h: 0.45 },
+        { x: 4.55, y: 6, w: 1.9, h: 0.45 },
+        { x: 1.55, y: 1.55, w: 0.45, h: 4.9 },
+        { x: 6, y: 1.55, w: 0.45, h: 1.55 },
+        { x: 6, y: 4.55, w: 0.45, h: 1.9 },
+      ],
+      doors: [
+        { x: 3.25, y: 6.08, w: 1.15, h: 0.28, facing: 'south' },
+        { x: 6.08, y: 3.25, w: 0.28, h: 1.15, facing: 'east' },
+      ],
+      spirals: [{ cx: 1.15, cy: 1.2, rOuter: 0.85, rInner: 0.28, steps: 10 }],
+      shreddedCouches: [
+        { x: 2.25, y: 2.35, w: 1.55, h: 0.7, rot: -12 },
+        { x: 4.15, y: 2.45, w: 1.45, h: 0.7, rot: 16 },
+        { x: 2.35, y: 4.55, w: 1.6, h: 0.7, rot: 8 },
+        { x: 4.35, y: 4.35, w: 1.4, h: 0.7, rot: -18 },
+        { x: 3.15, y: 3.45, w: 1.5, h: 0.65, rot: 4 },
+      ],
+      catEyes: [
+        { x: 2.35, y: 3.55 },
+        { x: 5.45, y: 3.15 },
+        { x: 4.85, y: 5.35 },
+      ],
+      cobwebs: [{ x: 5.55, y: 2.25, r: 0.65 }],
+      playerNotes: [
+        { x: 4, y: 6.85, text: 'Low ceiling' },
+        { x: 1.15, y: 2.55, text: 'Stair' },
+      ],
+      exits: [
+        { x: 1.15, y: 0.5, text: '↑ K48' },
+        { x: 3.85, y: 7.25, text: '→ K53' },
+        { x: 7.15, y: 3.8, text: '→ K55' },
+      ],
+      dmBadges: [
+        { x: 5.35, y: 0.7, text: '3 Witch Familiars (cats) · alert K56 witches if spotted', wrap: 22 },
+      ],
+    },
+
+    K55: {
+      id: 'K55',
+      name: 'Element Room',
+      segment: 5,
+      cols: 10,
+      rows: 9,
+      floor: 'flagstone',
+      regions: [
+        { x: 1.35, y: 1.55, w: 7.3, h: 6, floor: 'flagstone' },
+      ],
+      curvedWalls: [
+        { cx: 5.1, cy: 4.5, rOuter: 3.85, rInner: 3.42, startDeg: 150, endDeg: 210 },
+      ],
+      walls: [
+        { x: 1.55, y: 1.1, w: 6.9, h: 0.45 },
+        { x: 1.55, y: 7.45, w: 6.9, h: 0.45 },
+        { x: 8.45, y: 1.1, w: 0.45, h: 2.35 },
+        { x: 8.45, y: 5.55, w: 0.45, h: 2.35 },
+        { x: 1.15, y: 1.1, w: 0.45, h: 1.7 },
+        { x: 1.15, y: 6.2, w: 0.45, h: 1.7 },
+      ],
+      latticeWindows: [
+        { x: 0.62, y: 2.85, w: 0.32, h: 1.25, light: true, lightDx: 22, lightRx: 1.6, lightRy: 1.15 },
+        { x: 0.62, y: 4.85, w: 0.32, h: 1.25, light: true, lightDx: 22, lightRx: 1.6, lightRy: 1.15 },
+      ],
+      doors: [
+        { x: 1.12, y: 3.95, w: 0.28, h: 1.05, facing: 'west' },
+        { x: 8.52, y: 3.55, w: 0.28, h: 0.85, facing: 'east' },
+        { x: 8.52, y: 5.15, w: 0.28, h: 0.85, facing: 'east' },
+      ],
+      jarTables: [
+        { x: 2.35, y: 2.55, w: 4.6, h: 0.7, jars: 8 },
+        { x: 2.35, y: 5.55, w: 4.6, h: 0.7, jars: 8 },
+      ],
+      bootPrints: [{
+        points: [
+          { x: 7.55, y: 2.15 }, { x: 7.15, y: 2.55 }, { x: 6.75, y: 2.95 },
+          { x: 6.45, y: 3.45 }, { x: 6.85, y: 3.95 }, { x: 7.35, y: 4.45 },
+        ],
+      }],
+      dragTrails: [{ x1: 7.55, y1: 2.15, x2: 8.35, y2: 3.85, cx: 8.15, cy: 2.85 }],
+      secretTrapdoors: [{ x: 7.35, y: 1.7, w: 0.8, h: 0.8 }],
+      playerNotes: [
+        { x: 4.6, y: 4.15, text: 'Worktables' },
+        { x: 1.85, y: 5.45, text: 'Windows' },
+        { x: 6.55, y: 2.55, text: 'Boot prints' },
+      ],
+      exits: [
+        { x: 0.7, y: 3.45, text: '→ K54' },
+        { x: 9.3, y: 4.55, text: '→ K56' },
+      ],
+      dmBadges: [
+        { x: 6.55, y: 0.65, text: 'NE Floor Secret Trapdoor → K51 (knock 3× to open)', wrap: 18 },
+        { x: 2.15, y: 8.35, text: 'Open window: 50% spawn', wrap: 14 },
+      ],
+    },
+
+    K56: {
+      id: 'K56',
+      name: 'Cauldron',
+      segment: 5,
+      cols: 10,
+      rows: 10,
+      floor: 'flagstone',
+      regions: [
+        { x: 1.5, y: 1.5, w: 7, h: 7, floor: 'flagstone' },
+      ],
+      walls: [
+        { x: 1.05, y: 1.05, w: 3.15, h: 0.45 },
+        { x: 5.55, y: 1.05, w: 3.4, h: 0.45 },
+        { x: 1.05, y: 8.5, w: 7.9, h: 0.45 },
+        { x: 1.05, y: 1.05, w: 0.45, h: 7.9 },
+        { x: 8.5, y: 1.05, w: 0.45, h: 3.15 },
+        { x: 8.5, y: 5.55, w: 0.45, h: 3.4 },
+      ],
+      doors: [
+        { x: 4.35, y: 1.02, w: 1.15, h: 0.28, facing: 'north' },
+        { x: 8.58, y: 4.35, w: 0.28, h: 1.15, facing: 'east' },
+      ],
+      cauldrons: [{ x: 5, y: 5.15, r: 0.9 }],
+      stools: [
+        { x: 5, y: 3.55 },
+        { x: 6.35, y: 4.05 },
+        { x: 6.55, y: 5.45 },
+        { x: 5.85, y: 6.65 },
+        { x: 4.15, y: 6.65 },
+        { x: 3.45, y: 5.45 },
+        { x: 3.65, y: 4.05 },
+      ],
+      tables: [{ x: 4.15, y: 7.15, w: 1.7, h: 0.7 }],
+      spellbooks: [{ x: 4.7, y: 7.25 }],
+      mists: [{ x: 5, y: 5.15, rx: 2.2, ry: 2.2, opacity: 0.35 }],
+      playerNotes: [
+        { x: 5, y: 2.15, text: 'Cauldron' },
+        { x: 5, y: 8.05, text: 'Spellbook' },
+      ],
+      exits: [
+        { x: 6.7, y: 0.55, text: '→ K55' },
+        { x: 9.3, y: 4.9, text: '→ K57' },
+      ],
+      dmFigures: [
+        { x: 3.15, y: 3.15, kind: 'figure' },
+        { x: 6.85, y: 3.15, kind: 'figure' },
+        { x: 7.15, y: 6.55, kind: 'figure' },
+      ],
+      dmBadges: [
+        { x: 2.05, y: 9.25, text: '7 Barovian Witches (invisible if warned)', wrap: 20 },
+        { x: 8.15, y: 6.35, text: 'Cauldron "Gorah!"' },
+        { x: 8.05, y: 9.25, text: 'Evil Spellbook (1d10 psychic non-evil)', wrap: 16 },
+        { x: 2.15, y: 0.7, text: 'Healing/30% Poison potions', wrap: 14 },
+      ],
+    },
+
+    K57: {
+      id: 'K57',
+      name: 'Tower Roof',
+      segment: 5,
+      cols: 14,
+      rows: 14,
+      floor: 'cliff',
+      wet: true,
+      rain: true,
+      lightning: true,
+      circles: [{ cx: 7, cy: 7, r: 6, floor: 'flagstone' }],
+      circularBattlements: [{ cx: 7, cy: 7, rOuter: 6.45, rInner: 6, merlons: 20, gapDeg: 270 }],
+      spirals: [{ cx: 7, cy: 7, rOuter: 1.55, rInner: 0.5, steps: 14 }],
+      columns: [{ x: 7, y: 7, r: 0.38 }],
+      walls: [
+        { x: 12.15, y: 5.55, w: 1.15, h: 2.9 },
+      ],
+      stoneBridges: [{ x: 6.15, y: 0.35, w: 1.7, h: 1.55 }],
+      windStreaks: [
+        { x: 3.2, y: 3.4, n: 6 },
+        { x: 10.4, y: 8.6, n: 6 },
+      ],
+      playerNotes: [
+        { x: 7, y: 4.55, text: 'Tower roof' },
+        { x: 8.7, y: 9.35, text: 'Spiral down' },
+        { x: 11.55, y: 7, text: 'High tower' },
+        { x: 7, y: 1.55, text: 'Bridge' },
+      ],
+      exits: [
+        { x: 7, y: 0.55, text: '→ K58' },
+        { x: 7, y: 9.85, text: '↓ K48' },
+        { x: 3.15, y: 7, text: '→ K56' },
+        { x: 12.85, y: 7, text: 'K59' },
+      ],
+      dmBadges: [
+        { x: 3.15, y: 12.45, text: '190 ft above courtyard' },
+        { x: 10.85, y: 12.45, text: '80 ft above keep roof' },
+      ],
+    },
+
+    K58: {
+      id: 'K58',
+      name: 'Bridge',
+      segment: 5,
+      cols: 10,
+      rows: 12,
+      floor: 'drop',
+      wet: true,
+      rain: true,
+      lightning: true,
+      drops: [
+        { x: 0.2, y: 0.2, w: 9.6, h: 11.6 },
+      ],
+      stoneBridges: [{ x: 4, y: 1, w: 2, h: 10, stubs: 8 }],
+      windStreaks: [
+        { x: 2.2, y: 2.4, n: 8 },
+        { x: 7.4, y: 5.2, n: 8 },
+      ],
+      playerNotes: [
+        { x: 5, y: 6, text: 'Railless span' },
+        { x: 2.15, y: 6, text: 'Void' },
+        { x: 5, y: 1.35, text: 'North' },
+        { x: 5, y: 10.65, text: 'South' },
+      ],
+      exits: [
+        { x: 5, y: 0.55, text: '→ K20' },
+        { x: 5, y: 11.45, text: '→ K57' },
+      ],
+      dmBadges: [
+        { x: 2.05, y: 3.35, text: 'Hit on bridge: DC 10 Dex or fall 60 ft to keep roof', wrap: 16 },
+      ],
+    },
+
+    K59: {
+      id: 'K59',
+      name: 'High Tower Peak',
+      segment: 5,
+      cols: 9,
+      rows: 9,
+      floor: 'cliff',
+      wet: true,
+      rain: true,
+      lightning: true,
+      shaftRings: [{ cx: 4.5, cy: 4.5, rOuter: 2.5, rInner: 1.5, floor: 'flagstone' }],
+      rings: [{ cx: 4.5, cy: 4.5, rOuter: 2.95, rInner: 2.5 }],
+      arrowSlits: [
+        { x: 4.35, y: 1.45, w: 0.3, h: 0.7 },
+        { x: 4.35, y: 6.85, w: 0.3, h: 0.7 },
+        { x: 1.45, y: 4.35, w: 0.7, h: 0.3 },
+        { x: 6.85, y: 4.35, w: 0.7, h: 0.3 },
+      ],
+      ceilingBeams: [
+        { x: 2.15, y: 2.35, w: 4.7, h: 0.14 },
+        { x: 2.35, y: 6.45, w: 4.3, h: 0.14 },
+      ],
+      spirals: [{ cx: 4.5, cy: 7.55, rOuter: 0.85, rInner: 0.28, steps: 10 }],
+      windStreaks: [{ x: 4.5, y: 3.2, n: 5 }],
+      playerNotes: [
+        { x: 4.5, y: 4.5, text: 'Shaft' },
+        { x: 4.5, y: 2.55, text: 'Ring walk' },
+        { x: 5.7, y: 8.35, text: 'Stair' },
+      ],
+      exits: [
+        { x: 3.15, y: 0.7, text: '↓ K18' },
+        { x: 7.15, y: 4.5, text: '↓ K84' },
+      ],
+      dmFigures: [{ x: 3.15, y: 2.55, kind: 'figure' }],
+      dmBadges: [
+        { x: 1.45, y: 8.2, text: 'Pidlwick II hiding in rafters (Stealth)', wrap: 14 },
+        { x: 7.55, y: 8.2, text: '450-ft drop → K84' },
+        { x: 7.25, y: 1.55, text: 'Mistreated = pushes down stairs', wrap: 14 },
+      ],
+    },
+
+    K60: {
+      id: 'K60',
+      name: 'North Tower Peak',
+      segment: 5,
+      cols: 9,
+      rows: 9,
+      floor: 'masonry',
+      octagons: [{ cx: 4.5, cy: 4.5, r: 2.55, floor: 'flagstone' }],
+      octagonWalls: [{ cx: 4.5, cy: 4.5, rOuter: 3.05, rInner: 2.55, floor: 'flagstone' }],
+      manacles: [
+        { x: 2.35, y: 3.35 },
+        { x: 2.45, y: 5.55 },
+        { x: 6.55, y: 3.45 },
+      ],
+      restraintBeds: [{ x: 3.85, y: 3.35, w: 1.3, h: 2.15 }],
+      chests: [{ x: 5.85, y: 5.55, w: 0.7, h: 0.5 }],
+      ladders: [{ x: 4.25, y: 2.15, w: 0.45, h: 1.15, rungs: 5 }],
+      trapdoors: [{ x: 4.1, y: 1.85, w: 0.8, h: 0.8 }],
+      playerNotes: [
+        { x: 4.5, y: 6.35, text: 'Peak chamber' },
+        { x: 4.5, y: 1.45, text: 'Ladder' },
+        { x: 6.35, y: 6.55, text: 'Chest' },
+      ],
+      exits: [
+        { x: 4.5, y: 7.35, text: '↓ K21' },
+        { x: 4.5, y: 0.7, text: '↑ K60a' },
+      ],
+      dmBadges: [
+        { x: 7.45, y: 3.45, text: 'Locked Chest (key: Cyrus K62 · 2,500 gp crown)', wrap: 14 },
+        { x: 1.7, y: 8.45, text: 'K78 Teleport arrival' },
+        { x: 7.35, y: 8.45, text: 'Tarokka / Strahd spot' },
+      ],
+    },
+
+    K60a: {
+      id: 'K60a',
+      name: 'North Tower Rooftop',
+      segment: 5,
+      cols: 8,
+      rows: 8,
+      floor: 'cliff',
+      wet: true,
+      rain: true,
+      lightning: true,
+      circles: [{ cx: 4, cy: 4, r: 2, floor: 'flagstone' }],
+      circularBattlements: [{ cx: 4, cy: 4, rOuter: 2.45, rInner: 2, merlons: 14 }],
+      trapdoors: [{ x: 3.6, y: 3.6, w: 0.8, h: 0.8 }],
+      windStreaks: [{ x: 4, y: 2.4, n: 6 }],
+      playerNotes: [
+        { x: 4, y: 5.55, text: 'Rooftop' },
+        { x: 4, y: 4, text: 'Trapdoor' },
+      ],
+      exits: [{ x: 4, y: 6.55, text: '↓ K60' }],
+      stormFaces: [{ x: 4, y: 1.55 }],
+      dmBadges: [
+        { x: 4, y: 0.55, text: 'Storm clouds form Strahd\'s face · 10 Bat Swarms arrive in 3 rds', wrap: 20 },
+        { x: 1.35, y: 7.45, text: '260 ft above courtyard', wrap: 12 },
+        { x: 6.65, y: 7.45, text: '130 ft above keep roof', wrap: 12 },
+      ],
+    },
+  };
+
+  global.RAVEN_BATTLE_MAP_SEGMENT5 = {
+    id: 5,
+    name: 'Spires of Ravenloft',
+    rooms: ['K47', 'K48', 'K49', 'K50', 'K51', 'K52', 'K53', 'K54', 'K55', 'K56', 'K57', 'K58', 'K59', 'K60', 'K60a'],
+    maps,
+  };
+})(window);
