@@ -1232,6 +1232,145 @@ test.describe('Castle Ravenloft Map', () => {
     }
   });
 
+  test('segment 6 battle maps render, toggle layers, and sync player-safe view', async ({ browser }) => {
+    test.setTimeout(420000);
+    const viewports = [
+      { name: 'desktop', width: 1366, height: 640 },
+      { name: 'ipad', width: 1024, height: 768 },
+    ];
+    const larderRooms = ['K61', 'K62', 'K63', 'K64', 'K65', 'K66', 'K67', 'K68', 'K69'];
+    const dungeonRooms = ['K70', 'K71', 'K72'];
+    const rooms = larderRooms.concat(dungeonRooms);
+    const showcase = new Set(['K62', 'K63', 'K67', 'K72']);
+    fs.mkdirSync(ARTIFACTS, { recursive: true });
+
+    for (const viewport of viewports) {
+      const context = await browser.newContext({ viewport, acceptDownloads: true });
+      const dm = await context.newPage();
+      const dmErrors = watchConsole(dm);
+      await dm.setViewportSize({ width: viewport.width, height: viewport.height });
+      await clearState(dm);
+      await dm.reload();
+      await dm.getByTestId('floor-larders').click();
+
+      await expect(dm.getByTestId('battle-map-badge-K62')).toBeVisible();
+      await dm.getByTestId('room-K62').hover();
+      await expect(dm.getByTestId('map-tooltip')).toContainText('Battle Map');
+      if (viewport.name === 'desktop') {
+        await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_larders_floor_badges_desktop.png') });
+      }
+
+      for (const roomId of rooms) {
+        if (dungeonRooms.includes(roomId)) {
+          await dm.getByTestId('floor-dungeons').click();
+        }
+        await dm.getByTestId('room-' + roomId).click({ force: true });
+        await expect(dm.getByTestId('battle-map-card')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview-svg')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview-svg')).toHaveAttribute('data-room-id', roomId);
+        await expect(dm.getByTestId('battle-map-preview').getByTestId('battle-grid')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview').getByTestId('battle-compass')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview').getByTestId('battle-scale')).toBeVisible();
+        await expect(dm.getByTestId('battle-map-preview-svg')).toHaveAttribute('data-cols', /.+/);
+        if (showcase.has(roomId)) {
+          await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_' + roomId.toLowerCase() + '_drawer_' + viewport.name + '.png') });
+        }
+
+        await dm.getByTestId('btn-open-battle-map').click();
+        const modal = dm.getByTestId('battle-map-modal');
+        const viewerSvg = modal.getByTestId('battle-map-svg');
+        await expect(modal).toBeVisible();
+        await expect(viewerSvg).toBeVisible();
+        await expect(viewerSvg).toHaveAttribute('data-layer', 'dm');
+        await expect(viewerSvg.getByTestId('battle-dm-layer')).toBeVisible();
+        await expect(viewerSvg.getByTestId('battle-grid')).toBeVisible();
+        await expect(viewerSvg.getByTestId('battle-compass')).toBeVisible();
+        await expect(viewerSvg.getByTestId('battle-scale')).toBeVisible();
+        await expect(viewerSvg).toContainText('25 ft');
+        await expect(viewerSvg).toContainText('1 sq = 5 ft');
+
+        if (roomId === 'K62') {
+          await expect(viewerSvg).toContainText('Cyrus Belview');
+          await expect(viewerSvg).toContainText('→ K63');
+        }
+        if (roomId === 'K63') {
+          await expect(viewerSvg).toContainText('Yellow Mold');
+          await expect(viewerSvg).toContainText('→ K62');
+        }
+        if (roomId === 'K67') {
+          await expect(viewerSvg).toContainText("Argynvost's Skull");
+          await expect(viewerSvg).toContainText('→ K62');
+        }
+        if (roomId === 'K72') {
+          await expect(viewerSvg).toContainText('Rahadin');
+          await expect(viewerSvg).toContainText('K79');
+        }
+
+        if (showcase.has(roomId)) {
+          await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_' + roomId.toLowerCase() + '_svg.png') });
+          await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_' + roomId.toLowerCase() + '_viewer_dm_' + viewport.name + '.png') });
+        }
+
+        await dm.getByTestId('btn-battle-layer-player').click();
+        await expect(viewerSvg).toHaveAttribute('data-layer', 'player');
+        await expect(viewerSvg.getByTestId('battle-dm-layer')).toBeHidden();
+        await expect(viewerSvg).not.toContainText('Cyrus Belview');
+        await expect(viewerSvg).not.toContainText('Yellow Mold');
+        await expect(viewerSvg).not.toContainText("Argynvost's Skull");
+        await expect(viewerSvg).not.toContainText('Rahadin');
+        await expect(viewerSvg).not.toContainText('Sleep Gas');
+        await expect(viewerSvg).not.toContainText('→ K62');
+        await expect(viewerSvg).not.toContainText('→ K63');
+        if (showcase.has(roomId)) {
+          await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_' + roomId.toLowerCase() + '_viewer_player_' + viewport.name + '.png') });
+        }
+
+        await dm.getByTestId('btn-battle-grid').click();
+        await expect(viewerSvg).toHaveAttribute('data-grid', 'off');
+        await dm.getByTestId('btn-battle-grid').click();
+        await expect(viewerSvg).toHaveAttribute('data-grid', 'on');
+
+        if (roomId === 'K67') {
+          const downloadPromise = dm.waitForEvent('download');
+          await dm.getByTestId('btn-download-battle-svg').click();
+          const download = await downloadPromise;
+          expect(download.suggestedFilename().toLowerCase()).toContain('k67');
+        }
+
+        await dm.getByTestId('btn-battle-layer-dm').click();
+        await dm.getByTestId('btn-close-battle-map').click();
+        await expect(dm.getByTestId('battle-map-modal')).toBeHidden();
+        await dm.locator('#drawerClose').click();
+      }
+
+      const player = await context.newPage();
+      const playerErrors = watchConsole(player);
+      await player.setViewportSize({ width: viewport.width, height: viewport.height });
+      await player.goto('/?mode=player');
+      await expect(player.getByTestId('castle-map')).toBeVisible();
+
+      await dm.getByTestId('floor-larders').click();
+      await dm.getByTestId('room-K62').click({ force: true });
+      await expect(dm.getByTestId('battle-map-card')).toBeVisible();
+      await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_larders_floor_drawer_' + viewport.name + '.png') });
+      await dm.getByTestId('btn-open-battle-map').click();
+      await dm.screenshot({ path: path.join(ARTIFACTS, 'battle_map_larders_floor_viewer_' + viewport.name + '.png') });
+      await dm.getByTestId('btn-show-battle-map').click();
+      await expect(player.getByTestId('player-battle-map-modal')).toBeVisible();
+      await expect(player.getByTestId('player-battle-map-svg')).toBeVisible();
+      await expect(player.getByTestId('player-battle-map-svg')).toHaveAttribute('data-layer', 'player');
+      await expect(player.getByTestId('player-battle-map-host')).not.toContainText('Cyrus Belview');
+      await expect(player.getByTestId('player-battle-map-host')).not.toContainText('Portcullis DC 20');
+      await expect(player.getByTestId('player-battle-map-host')).not.toContainText('→ K61');
+      await expect(player.getByTestId('player-battle-map-host')).not.toContainText('→ K67');
+      await player.screenshot({ path: path.join(ARTIFACTS, 'battle_map_k62_player_sync_' + viewport.name + '.png') });
+
+      expect(dmErrors, dmErrors.join('\n')).toEqual([]);
+      expect(playerErrors, playerErrors.join('\n')).toEqual([]);
+      await context.close();
+    }
+  });
+
   test('room connectors render, stay spoiler-safe, and sync discovery', async ({ browser }) => {
     test.setTimeout(180000);
     const viewports = [
